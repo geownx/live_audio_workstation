@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me(uid) { return request.auth != null && request.auth.uid == uid; }
+
+    // 내 프로젝트는 나만 읽고 쓴다
+    match /users/{uid}/projects/{id} {
+      allow read, delete: if me(uid);
+      allow create, update: if me(uid)
+        && request.resource.data.keys().hasOnly(['rev', 'data', 'by', 'at'])
+        && request.resource.data.rev is int
+        && request.resource.data.data is string && request.resource.data.data.size() < 950000
+        && request.resource.data.by is string && request.resource.data.by.size() < 64
+        && request.resource.data.at == request.time
+        && (resource == null || request.resource.data.rev == resource.data.rev + 1);
+    }
+    match /users/{uid}/private/library {
+      allow read, delete: if me(uid);
+      allow create, update: if me(uid)
+        && request.resource.data.keys().hasOnly(['updatedAt', 'data'])
+        && request.resource.data.updatedAt is number
+        && request.resource.data.data is string && request.resource.data.data.size() < 950000;
+    }
+
+    // 공유: 링크(32자 난수)를 아는 사람만 하나씩 볼 수 있고, 목록은 주인만 본다
+    match /shares/{token} {
+      allow get: if true;
+      allow list: if request.auth != null && resource.data.owner == request.auth.uid;
+      allow create: if me(request.resource.data.owner) && token.size() >= 32 && okShare();
+      allow update: if me(resource.data.owner) && request.resource.data.owner == resource.data.owner && okShare();
+      allow delete: if resource == null || me(resource.data.owner);
+    }
+    function okShare() {
+      return request.resource.data.keys().hasOnly(['owner', 'data', 'at'])
+        && request.resource.data.data is string && request.resource.data.data.size() < 950000
+        && request.resource.data.at == request.time;
+    }
+  }
+}

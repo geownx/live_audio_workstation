@@ -1,0 +1,64 @@
+{
+  "name": "live-audio-workstation-desktop",
+  "productName": "LIVE AUDIO WORKSTATION",
+  "version": "1.1.0",
+  "private": true,
+  "description": "X32를 네트워크로 조작하는 PC 앱",
+  "author": "LIVE AUDIO WORKSTATION",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "prepare-app": "node prepare.mjs",
+    "start": "npm run prepare-app && electron .",
+    "dist": "npm run prepare-app && electron-builder --publish never"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "app.liveaudio.workstation",
+    "files": [
+      "main.mjs",
+      "app/**"
+    ],
+    "artifactName": "LIVE-AUDIO-WORKSTATION-${version}-${os}-${arch}.${ext}",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "app/web/icon-512.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.music",
+      "icon": "app/web/icon-512.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "같은 네트워크에 있는 X32를 찾고 조작하는 데 씁니다.",
+        "NSMicrophoneUsageDescription": "Analyzer에서 소리를 분석하는 데 씁니다. 소리는 저장하거나 보내지 않습니다."
+      }
+    },
+    "publish": null
+  }
+}

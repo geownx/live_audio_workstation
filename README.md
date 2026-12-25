@@ -1,1 +1,92 @@
-# live_audio_workstation
+# LIVE AUDIO WORKSTATION
+
+무대 배치도부터 X32 조작까지, 라이브 음향 작업을 한곳에서 하는 웹앱입니다. 휴대폰, 아이패드, 컴퓨터에서 모두 쓸 수 있고, 한 번 열어 두면 인터넷이 끊겨도 열립니다.
+
+| | 할 수 있는 일 |
+|---|---|
+| 설계 | 무대 배치도, 입력·출력 리스트, Patch, Stagebox |
+| 확인 | 신호 흐름도, 오류 점검(포트 겹침, 48V, 짝 안 맞는 Stereo 등), 지난번과 비교 |
+| 현장 | X32 Mixer, 연주자 Monitor, SuperRack 전환과 비상 버튼, RTA·공진 분석, Snapshot, Line Check, Cue Sheet, 계산기 |
+| 문서 | 인쇄·PDF, 엑셀, CSV, 배치도 PNG·SVG, 채널 라벨, 짐 싸기 목록 |
+
+## X32 연결
+
+브라우저는 콘솔에 직접 신호(UDP)를 보낼 수 없습니다. 콘솔과 같은 공유기에 연결된 **컴퓨터에 PC 앱**을 켜 두면, 휴대폰과 아이패드는 그 컴퓨터를 거쳐 조작합니다.
+
+1. 웹사이트의 `X32 Mixer`에서 PC 앱을 받아 설치합니다.
+   - Windows: "Windows의 PC 보호"가 나오면 `추가 정보` > `실행`. 방화벽 창이 나오면 **개인 네트워크**를 허용합니다.
+   - Mac: 처음 한 번은 막힙니다. `시스템 설정` > `개인정보 보호 및 보안` 맨 아래에서 `그래도 열기`를 누르고, "로컬 네트워크" 허용을 묻는 창에서 허용합니다.
+   - 돈을 내고 받는 개발자 서명이 없어서 나오는 경고입니다.
+2. 앱을 열면 콘솔을 자동으로 찾습니다. 안 나오면 콘솔 `SETUP > network`의 IP 주소를 입력합니다.
+3. 처음에는 **잠긴 상태**입니다. `잠김`을 눌러야 조작됩니다.
+4. 휴대폰·아이패드는 `연결` 탭에서 접속을 허용하고 QR 코드를 찍습니다. 연주자용 번호로는 자기 Monitor만 바꿀 수 있습니다.
+
+> **처음 연결할 때는 앰프나 스피커를 끄거나 줄이고 시험하세요.** 이 앱은 가상 콘솔로만 시험했고 실제 X32에서는 아직 확인하지 못했습니다.
+
+### SuperRack
+
+- `SuperRack` 탭에서 거칠 채널을 고르고 연결하면 X32의 입력 경로를 카드(PLAY)로 바꿉니다. 컴퓨터의 오디오 장치와 SuperRack의 채널은 미리 맞춰 두어야 합니다.
+- 소리가 안 오면 화면 맨 위에 빨간 띠가 뜹니다. **비상: 원래 소리로**(PC는 F9)를 누르면 SuperRack을 빼고 콘솔 소리로 바로 돌아갑니다. 자동으로 돌아가게 할 수도 있습니다.
+- 이 앱이 바꾸는 것은 X32의 경로뿐입니다. SuperRack 안의 플러그인은 조작하지 않습니다.
+
+## 웹사이트로 올리기 (GitHub Pages)
+
+`main`에 올리면 `.github/workflows/pages.yml`이 테스트하고 배포합니다. 저장소 `Settings > Pages > Source`를 **GitHub Actions**로 한 번 바꿔야 합니다.
+
+PC 앱은 버전 태그를 올리면 만들어집니다: `git tag v1.1.0 && git push origin v1.1.0`. 끝나면 웹사이트에 받기 버튼이 생깁니다.
+
+## 로그인 켜기 (Firebase, 무료 Spark 요금제)
+
+설정 전에는 로그인 버튼이 보이지 않고 이 기기에만 저장됩니다.
+
+1. <https://console.firebase.google.com> 에서 프로젝트를 만듭니다. Google 애널리틱스는 꺼도 됩니다.
+2. `Authentication > 로그인 방법`에서 **이메일/비밀번호**와 **Google**을 켭니다.
+3. `Authentication > 설정 > 승인된 도메인`에 웹사이트 주소(예: `아이디.github.io`)를 추가합니다.
+4. `Firestore Database`를 만듭니다. 위치는 서울 `asia-northeast3`, **프로덕션 모드**로 시작합니다.
+5. Firestore의 `규칙` 탭에 [`firestore.rules`](firestore.rules) 내용을 그대로 붙여 넣고 게시합니다. **이 단계를 빼면 저장이 되지 않습니다.**
+6. `프로젝트 설정 > 내 앱 > 웹(</>)`을 추가하고, 나온 `apiKey`, `authDomain`, `projectId`, `appId`를 [`src/config.ts`](src/config.ts)의 `live`에 넣습니다. 이 네 값은 공개돼도 되는 값이고, 자료는 5번 규칙이 지킵니다.
+
+PC 앱에서는 이메일로만 로그인할 수 있습니다. Google이 앱 안의 로그인 창을 막기 때문입니다.
+
+## 개발
+
+Node 22 이상이 필요합니다.
+
+```bash
+npm ci
+npm run dev                  # 화면 개발
+npm test                     # 자동 테스트
+npm run build                # dist/ 만들기
+node bridge/server.mjs       # PC 앱 없이 X32 연결: http://127.0.0.1:5032
+cd desktop && npm ci && npm start   # PC 앱 실행 (먼저 npm run build)
+```
+
+보안 규칙 시험(Java 필요):
+
+```bash
+npx firebase-tools emulators:exec --project demo-law --only auth,firestore "npx vitest run tests/rules.test.ts"
+```
+
+| 폴더 | 내용 |
+|---|---|
+| `src/domain` | 프로젝트 자료, 점검 규칙, 콘솔 사양 |
+| `src/audio` | FFT, RTA, LUFS, 공진 찾기 |
+| `src/x32` | OSC, 콘솔 화면, SuperRack 전환, 가상 콘솔 |
+| `src/store` | 기기 저장(IndexedDB)과 Firebase 동기화 |
+| `bridge` | 브라우저와 X32를 잇는 프로그램 |
+| `desktop` | PC 앱(Electron) |
+
+## 시험한 것과 남은 문제
+
+통과한 것
+- 자동 테스트 85개, Firestore 보안 규칙 4개
+- 두 기기로 가입, 동기화, 오프라인 수정, 공유, 계정 삭제(Firebase 에뮬레이터)
+- 휴대폰·아이패드·컴퓨터 크기에서 화면 14개
+- PC 앱과 가상 X32를 UDP로 연결해 Mute, 연주자 초대, SuperRack 비상 전환
+
+아직 확인하지 못한 것
+- 실제 X32와 실제 SuperRack. 모두 가상 콘솔로만 시험했습니다.
+- 실제 Windows·Mac에서 설치 파일 열기
+- 실제 아이폰·아이패드. 같은 크기의 Chromium으로만 봤습니다.
+- 콘솔 사양은 검색으로 찾은 제조사 자료에서 옮겼습니다. 모르는 값은 `미확인`으로 표시합니다.
+- Analyzer의 숫자는 디지털 신호 크기(dBFS)이며 음압(dB SPL) 측정이 아닙니다.
