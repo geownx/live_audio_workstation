@@ -179,12 +179,13 @@ function Sync({ p }: { p: Project | null }) {
   const [same, setSame] = useState(false)
   const [quiet, setQuiet] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [, bump] = useState(0)
+  const [reading, setReading] = useState(true)
   useEffect(() => { want = null }, [])
-  useEffect(() => { if (p) void x32.need([...mixAddrs(p), ...p16Addrs(p)]).then(() => bump((v) => v + 1)) }, [p, status])
-  const plan = useMemo(() => (p && status === 'on' && !load ? pushPlan(p, map) : null), [p, map, status, load, busy, x32.vals.size]) // eslint-disable-line
+  useEffect(() => { let on = true; setReading(true); if (p) void x32.need([...mixAddrs(p), ...p16Addrs(p)]).then(() => { if (on) setReading(false) }); return () => { on = false } }, [p, status])
+  const plan = useMemo(() => (p && status === 'on' && !load && !reading ? pushPlan(p, map) : null), [p, map, status, load, reading, busy, x32.vals.size]) // eslint-disable-line
   if (!p) return <div className="view"><div className="narrow"><Empty title="프로젝트를 먼저 여세요"><p>프로젝트 안의 'Mixer' 메뉴로 들어오면 입력 리스트를 콘솔로 보내거나 콘솔 설정을 가져올 수 있습니다.{!Object.keys(projects).length && ' 아직 만든 프로젝트가 없습니다.'}</p></Empty></div></div>
   const rows = plan?.rows.filter((r) => !skip.has(r.part)) ?? []
+  const lost = [...(plan?.unread ?? [])].filter((x) => !skip.has(x))
   const pv = rows.some((r) => r.part === '48V'), p16 = rows.some((r) => r.part === 'P16')
   const send = async () => {
     if (!x32.canWrite) return refuse()
@@ -202,7 +203,8 @@ function Sync({ p }: { p: Project | null }) {
       {p16 && <><p className="warn">연주자에게 가는 소리가 바뀝니다. In-Ear를 빼고 있을 때 보내세요. 보내기 전에 콘솔의 ROUTING에서 P16 출력 화면을 열어, 아래 '지금 콘솔' 칸과 같은지 확인하세요. 실제 X32에서는 아직 시험하지 못했습니다.</p><Toggle on={same} onValue={setSame}>콘솔 화면과 같은 것을 확인했습니다</Toggle></>}
       {pv && <Toggle on={quiet} onValue={setQuiet}>48V를 바꾸는 동안 Main과 Bus 끄기 (약 2초)</Toggle>}
       {plan?.notes.filter((n) => !n.part || !skip.has(n.part)).map((n) => <p key={n.text} className="warn small">{n.text}</p>)}
-      {!plan ? <p className="small">콘솔에서 읽는 중…</p> : !rows.length ? <p>보낼 것이 없습니다. 콘솔과 프로젝트가 같습니다.</p> : <div className="tablewrap"><table><thead><tr><th>위치</th><th>항목</th><th>지금 콘솔</th><th>보낼 값</th></tr></thead><tbody>{rows.map((r) => <tr key={r.addr}><td>{r.where}</td><td>{r.part}</td><td className="small">{r.from}</td><td><b>{r.to}</b></td></tr>)}</tbody></table></div>}
+      {lost.length > 0 && <p className="warn">콘솔에서 읽지 못한 항목이 있습니다: {lost.join(', ')}. 이 값은 비교할 수 없어 보내지 않습니다. 네트워크를 확인하고 이 화면을 다시 열어 주세요.</p>}
+      {!plan ? <p className="small">콘솔에서 읽는 중…</p> : !rows.length ? lost.length > 0 ? null : <p>보낼 것이 없습니다. 콘솔과 프로젝트가 같습니다.</p> : <div className="tablewrap"><table><thead><tr><th>위치</th><th>항목</th><th>지금 콘솔</th><th>보낼 값</th></tr></thead><tbody>{rows.map((r) => <tr key={r.addr}><td>{r.where}</td><td>{r.part}</td><td className="small">{r.from}</td><td><b>{r.to}</b></td></tr>)}</tbody></table></div>}
       {rows.length > 0 && <div className="bulk"><Btn kind="pri" disabled={busy || locked || (p16 && !same)} onClick={() => void send()}>{locked ? '잠겨 있음: 위에서 풀기' : busy ? '보내는 중…' : `${rows.length}개 보내기`}</Btn><small>콘솔 화면은 한글을 표시하지 못해 이름을 영어로 바꿔 보냅니다.</small></div>}
     </div></div>
   )

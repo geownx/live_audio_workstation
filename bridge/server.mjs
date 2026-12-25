@@ -31,8 +31,8 @@ export function head(buf) {
 const strings = (buf, at) => { const out = []; while (at < buf.length) { const z = buf.indexOf(0, at); if (z < 0) break; out.push(buf.toString('utf8', at, z)); at = (z + 4) & ~3 } return out }
 
 // 읽기는 상태 조회만, 쓰기는 믹싱에 필요한 주소만 통과시킨다(종료·초기화·씬 삭제 같은 명령은 막는다).
-const READ = /^\/(ch|auxin|fxrtn|bus|mtx|main|dca|headamp|config|-stat|-ha)\/[\w/-]+$/
-const WRITE = /^\/(?:(?:ch|auxin|fxrtn|bus|mtx)\/\d\d\/(?:config|grp|preamp|gate|dyn|eq|mix|delay)\/[\w/]+|main\/(?:st|m)\/(?:config|dyn|eq|mix)\/[\w/]+|dca\/\d\/(?:on|fader|config\/\w+)|headamp\/\d{3}\/(?:gain|phantom)|config\/(?:chlink|buslink)\/\d+-\d+|config\/mute\/\d|config\/routing\/(?:routswitch|(?:IN|PLAY|CARD)\/(?:\d+-\d+|AUX))|-stat\/solosw\/\d\d|-action\/clearsolo)$/
+const READ = /^\/(?:(?:ch|auxin|fxrtn|bus|mtx|main|dca|headamp|config|-stat|-ha)\/[\w/-]+|outputs\/p16\/\d\d\/(?:src|pos))$/
+const WRITE = /^\/(?:(?:ch|auxin|fxrtn|bus|mtx)\/\d\d\/(?:config|grp|preamp|gate|dyn|eq|mix|delay)\/[\w/]+|main\/(?:st|m)\/(?:config|dyn|eq|mix)\/[\w/]+|dca\/\d\/(?:on|fader|config\/\w+)|headamp\/\d{3}\/(?:gain|phantom)|config\/(?:chlink|buslink)\/\d+-\d+|config\/mute\/\d|config\/routing\/(?:routswitch|(?:IN|PLAY|CARD)\/(?:\d+-\d+|AUX))|outputs\/p16\/(?:0[1-9]|1[0-6])\/(?:src|pos)|-stat\/solosw\/\d\d|-action\/clearsolo)$/
 /** 비상 전환은 콘솔 응답이 끊긴 것처럼 보여도 보낸다 */
 const URGENT = '/config/routing/routswitch'
 /** @param {number[] | null} buses 연주자가 쓸 수 있는 Bus. null이면 전체 조작 */

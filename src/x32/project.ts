@@ -38,12 +38,13 @@ export const headamp = (ch: number): number | null => {
 }
 
 /** 콘솔 값과 다른 것만 뽑는다. Fader·EQ·Gain은 건드리지 않는다. */
-export function pushPlan(p: Project, map: BoxMap): { rows: Row[]; notes: Note[] } {
-  const rows: Row[] = [], notes: Note[] = []
+export function pushPlan(p: Project, map: BoxMap): { rows: Row[]; notes: Note[]; unread: Set<Part> } {
+  const rows: Row[] = [], notes: Note[] = [], unread = new Set<Part>() // unread: 콘솔에서 값을 못 읽어 비교할 수 없는 항목
   const note = (part: Part | null, text: string) => { if (!notes.some((n) => n.text === text)) notes.push({ part, text }) }
   const jacks = consoleJacks()
   const add = (part: Part, where: string, addr: string, v: Val, text: (v: Val) => string, ch?: number) => {
     const cur = x32.vals.get(addr)
+    if (cur === undefined) unread.add(part)
     if (cur === undefined || cur === v) return
     rows.push({ part, where, addr, from: text(cur), to: text(v), v, ch })
   }
@@ -109,7 +110,7 @@ export function pushPlan(p: Project, map: BoxMap): { rows: Row[]; notes: Note[] 
   }
   // 콘솔의 P16 화면과 비교하기 쉽게 P16 출력 1~16번을 맨 위에 둔다
   const out = (r: Row) => (r.addr.startsWith('/outputs/p16') ? 0 : 1)
-  return { rows: rows.sort((a, b) => out(a) - out(b)), notes }
+  return { rows: rows.sort((a, b) => out(a) - out(b)), notes, unread }
 }
 // P16 출력의 신호 번호. 공개된 X32 장면 파일(채널 1 = 26, Bus 1 = 4)과 설명서의 기본값으로 맞춘 것이고, 확인된 신호만 보낸다.
 export function p16Source(p: Project, key: string): number | null {

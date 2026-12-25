@@ -95,7 +95,7 @@ npx firebase-tools emulators:exec --project demo-law --only auth,firestore "npx 
 ## 시험한 것과 남은 문제
 
 통과한 것
-- 자동 테스트 108개, Firestore 보안 규칙 4개
+- 자동 테스트 109개, Firestore 보안 규칙 4개
 - 두 기기로 가입, 동기화, 오프라인 수정, 공유, 계정 삭제(Firebase 에뮬레이터)
 - 휴대폰·아이패드·컴퓨터 크기에서 화면 14개와 공연 화면(휴대폰 가로 포함)
 - PC 앱과 가상 X32를 UDP로 연결해 Mute, 연주자 초대, SuperRack 비상 전환

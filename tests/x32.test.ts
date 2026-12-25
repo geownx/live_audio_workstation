@@ -131,6 +131,15 @@ describe('네트워크 연결', () => {
     expect(r).toMatchObject({ label: 'Kick Fader', n: 1, skipped: 0 })
     expect(con.num(addr)).toBeCloseTo(before, 3)
   })
+  it('P16 출력도 PC 앱을 거쳐 읽고 쓴다. 연주자 번호와 없는 칸은 막힌다', async () => {
+    const src = A.p16(3, 'src'), pos = A.p16(3, 'pos')
+    expect(await a.x.need([src, pos])).toEqual([])
+    expect(a.x.num(src)).toBe(28)
+    expect(await a.x.send('P16', [[src, 4], [pos, 7]])).toEqual({ sent: 2, failed: [] })
+    expect([con.num(src), con.num(pos)]).toEqual([4, 7])
+    for (const x of ['/outputs/p16/17/src', '/outputs/p16/00/src', '/outputs/main/01/src', '/outputs/p16/01/iQ/speaker']) expect(permits(null, x, 'i'), x).toBe(false)
+    expect(permits([3], src, 'i')).toBe(false)
+  })
   it('다른 화면에도 바로 보인다', async () => {
     const b = await open()
     await wait(() => b.x.info.status === 'on' && b.x.vals.has(A.gain(31)))
