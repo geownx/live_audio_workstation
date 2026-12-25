@@ -25,7 +25,7 @@ import { Show } from './views/Show'
 import { StageView } from './views/StageView'
 import { useInfo } from './x32/client'
 import { Console } from './x32/Console'
-import { RackBar } from './x32/Rack'
+import { RackBar } from './x32/RackView'
 
 type Item = [key: string, name: string, icon: LucideIcon]
 const DESIGN: [string, Item[]][] = [

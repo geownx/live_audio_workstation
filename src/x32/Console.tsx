@@ -14,7 +14,7 @@ import { togglePanic, usePanic } from './panic'
 import { refuse } from './parts'
 import { A, AREAS, BUSES, type Area } from './params'
 import { mixAddrs, p16Addrs, PARTS, pull, push, pushPlan, ROUTE, type BoxMap, type Part } from './project'
-import { RackView } from './Rack'
+import { RackView } from './RackView'
 import { compare, dropSnap, listSnaps, takeSnap, type Diff, type Snap } from './snap'
 
 type Tab = 'mix' | 'mon' | 'rta' | 'rack' | 'snap' | 'proj' | 'net'
