@@ -65,6 +65,8 @@ function Shape({ type }: { type: string }): ReactNode {
     case 'podium': return <g><path d="M-38 -20 H38 L32 22 H-32Z" {...S} /><rect x="-20" y="-13" width="40" height="16" rx="1" {...D} /><Mic y={-13} r={0} /></g>
     case 'wedge': return <g transform="rotate(180)"><path d="M-30 -20 H30 L24 20 H-24Z" {...S} /><path d="M-23 13 H23" {...N} /><path d="M-9 -4 L0 7 L9 -4" {...N} /></g>
     case 'iem': return <g><rect x="-10" y="-4" width="20" height="18" rx="3" {...S} /><circle cx="0" cy="5" r="3" {...A} /><path d="M-4 -4 C-14 -16 -10 -18 -8 -14 M4 -4 C14 -16 10 -18 8 -14" {...N} /></g>
+    case 'p16': case 'aviom': case 'pmix': return <g><rect x="-16" y="-12" width="32" height="24" rx="3" {...S} />{range(8).map((i) => <rect key={i} x={-13 + (i % 4) * 5} y={-8 + Math.floor(i / 4) * 5} width="3.4" height="3" rx="0.8" {...D} />)}<circle cx="11" cy="-4" r="3" {...A} /><path d="M-12 7 H12" {...N} /></g>
+    case 'p16d': return <g><rect x="-24" y="-10" width="48" height="20" rx="2" {...S} />{range(8).map((i) => <rect key={i} x={-21 + i * 5.3} y="-4" width="4" height="6" {...D} />)}<path d="M-20 6 H20" {...N} /></g>
     case 'pa': case 'side': case 'delay': return <Speaker w={68} h={58} />
     case 'fill': return <Speaker w={44} h={34} />
     case 'sub': return <Speaker w={78} h={68} sub />

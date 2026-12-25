@@ -110,6 +110,16 @@ export interface Baseline {
   boxes: Stagebox[]
 }
 
+export type PmKey = 'p16' | 'aviom' | 'me' | 'm48' | 'etc'
+/** Personal Mixer(P16, Aviom 등)로 보내는 신호. slots의 값은 'ch:채널ID' 또는 'ou:출력ID' */
+export interface Pm {
+  system: PmKey | null
+  size: number
+  slots: (string | null)[]
+  tap: number // X32의 신호 위치(TAPS 번호)
+  via: 'net' | 'analog' // analog면 콘솔 XLR 출력을 쓴다
+}
+
 export interface Project {
   schema: number
   id: string
@@ -128,6 +138,7 @@ export interface Project {
   consoleId: string | null
   /** 출력 ID → 채널 ID → 크기(1 작게, 2 보통, 3 크게). Stereo는 L쪽 ID만 쓴다. */
   mix: Record<string, Record<string, number>>
+  pm: Pm
   songs: Song[]
   /** 공연 시작 시각과 끝나야 하는 시각. 'HH:MM' 또는 빈 문자열 */
   startAt: string
@@ -140,7 +151,7 @@ export interface Project {
 
 export type GearKind =
   | 'dynamic' | 'condenser' | 'ribbon' | 'wireless' | 'di-active' | 'di-passive'
-  | 'speaker' | 'iem' | 'stand' | 'cable' | 'etc'
+  | 'speaker' | 'iem' | 'pmix' | 'stand' | 'cable' | 'etc'
 
 export interface Gear {
   id: string

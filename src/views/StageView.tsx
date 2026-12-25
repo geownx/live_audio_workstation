@@ -275,7 +275,7 @@ export function StageView({ p }: { p: Project }) {
 
 function Palette({ onAdd, big }: { onAdd: (k: string) => void; big?: boolean }) {
   const [q, setQ] = useState('')
-  const list = ITEM_TYPES.filter((t) => !q || t.name.includes(q.trim()))
+  const list = ITEM_TYPES.filter((t) => !q || `${t.name} ${t.find ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))
   return (
     <>
       <input type="search" aria-label="장비 찾기" placeholder="장비 찾기" value={q} onChange={(e) => setQ(e.target.value)} />

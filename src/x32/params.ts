@@ -41,6 +41,8 @@ export const A = {
   gain: (ha: number) => `/headamp/${String(ha).padStart(3, '0')}/gain`,
   phantom: (ha: number) => `/headamp/${String(ha).padStart(3, '0')}/phantom`,
   link: (n: number) => { const a = n % 2 ? n : n - 1; return `/config/chlink/${a}-${a + 1}` },
+  /** Ultranet(P16) 출력 16개. src는 보낼 신호, pos는 신호 위치 */
+  p16: (n: number, leaf: 'src' | 'pos') => `/outputs/p16/${two(n)}/${leaf}`,
   busLink: (n: number) => { const a = n % 2 ? n : n - 1; return `/config/buslink/${a}-${a + 1}` },
 }
 export const hasPan = (s: Strip) => s.kind !== 'mtx' && s.kind !== 'dca' && s.kind !== 'mono'

@@ -13,14 +13,17 @@ import { Mixer, Monitor } from './Mixer'
 import { togglePanic, usePanic } from './panic'
 import { refuse } from './parts'
 import { A, AREAS, BUSES, type Area } from './params'
-import { mixAddrs, PARTS, pull, push, pushPlan, ROUTE, type BoxMap, type Part } from './project'
+import { mixAddrs, p16Addrs, PARTS, pull, push, pushPlan, ROUTE, type BoxMap, type Part } from './project'
 import { RackView } from './Rack'
 import { compare, dropSnap, listSnaps, takeSnap, type Diff, type Snap } from './snap'
 
 type Tab = 'mix' | 'mon' | 'rta' | 'rack' | 'snap' | 'proj' | 'net'
+/** 다른 화면에서 '보내기'를 바로 열 때 쓴다. 고른 항목만 켠 채로 연다. */
+let want: Part | null = null
+export const openPush = (x: Part) => { want = x }
 export function Console({ p }: { p: Project | null }) {
   const i = useInfo()
-  const [tab, setTab] = useState<Tab>('mix')
+  const [tab, setTab] = useState<Tab>(want ? 'proj' : 'mix')
   const dead = usePanic()
   useEffect(() => { if (i.bridge === 'wait') void openBridge(inviteCode(location.hash) ?? undefined) }, [i.bridge])
   if (i.status === 'off' || i.status === 'connecting') return <Connect />
@@ -172,15 +175,17 @@ function Sync({ p }: { p: Project | null }) {
   const { status, locked, load } = useInfo()
   const projects = useStore((s) => s.projects)
   const [map, setMap] = useState<BoxMap>(() => Object.fromEntries((p?.boxes ?? []).map((b, k) => [b.id, { bank: b.protocol === 'Analog Multi' ? 'local' as const : k % 2 ? 'B' as const : 'A' as const, first: 1 }])))
-  const [skip, setSkip] = useState<Set<Part>>(new Set(['Monitor Mix']))
+  const [skip, setSkip] = useState<Set<Part>>(() => new Set(want ? PARTS.filter((x) => x !== want) : ['Monitor Mix', 'P16']))
+  const [same, setSame] = useState(false)
   const [quiet, setQuiet] = useState(true)
   const [busy, setBusy] = useState(false)
   const [, bump] = useState(0)
-  useEffect(() => { if (p) void x32.need(mixAddrs(p)).then(() => bump((v) => v + 1)) }, [p, status])
+  useEffect(() => { want = null }, [])
+  useEffect(() => { if (p) void x32.need([...mixAddrs(p), ...p16Addrs(p)]).then(() => bump((v) => v + 1)) }, [p, status])
   const plan = useMemo(() => (p && status === 'on' && !load ? pushPlan(p, map) : null), [p, map, status, load, busy, x32.vals.size]) // eslint-disable-line
   if (!p) return <div className="view"><div className="narrow"><Empty title="프로젝트를 먼저 여세요"><p>프로젝트 안의 'Mixer' 메뉴로 들어오면 입력 리스트를 콘솔로 보내거나 콘솔 설정을 가져올 수 있습니다.{!Object.keys(projects).length && ' 아직 만든 프로젝트가 없습니다.'}</p></Empty></div></div>
   const rows = plan?.rows.filter((r) => !skip.has(r.part)) ?? []
-  const pv = rows.some((r) => r.part === '48V')
+  const pv = rows.some((r) => r.part === '48V'), p16 = rows.some((r) => r.part === 'P16')
   const send = async () => {
     if (!x32.canWrite) return refuse()
     setBusy(true); const r = await push(rows, quiet); setBusy(false)
@@ -194,10 +199,11 @@ function Sync({ p }: { p: Project | null }) {
       {p.boxes.length > 0 && <div className="field"><span className="lab">Stagebox가 꽂힌 곳</span>{p.boxes.map((b) => <div className="row" key={b.id}><b style={{ minWidth: 110 }}>{b.name}</b><select style={{ width: 'auto' }} aria-label={`${b.name} 연결`} value={map[b.id]?.bank ?? 'A'} onChange={(e) => setMap({ ...map, [b.id]: { bank: e.target.value as 'A', first: map[b.id]?.first ?? 1 } })}><option value="A">AES50 A</option><option value="B">AES50 B</option><option value="local">콘솔 본체 입력</option></select><select style={{ width: 'auto' }} aria-label={`${b.name} 시작 번호`} value={map[b.id]?.first ?? 1} onChange={(e) => setMap({ ...map, [b.id]: { bank: map[b.id]?.bank ?? 'A', first: Number(e.target.value) } })}>{[1, 9, 17, 25, 33, 41].map((n) => <option key={n} value={n}>{n}번부터</option>)}</select></div>)}</div>}
       <div className="row">{PARTS.map((x) => { const n = plan?.rows.filter((r) => r.part === x).length ?? 0; return <button type="button" key={x} className="chip" disabled={!n} aria-pressed={n > 0 && !skip.has(x)} onClick={() => { const s = new Set(skip); if (s.has(x)) s.delete(x); else s.add(x); setSkip(s) }}>{x} {n}</button> })}</div>
       {!skip.has('Monitor Mix') && rows.some((r) => r.part === 'Monitor Mix') && <p className="warn">Monitor 크기가 바뀝니다. 연주자가 In-Ear를 빼고 있을 때 보내세요. 작게 -20dB, 보통 -10dB, 크게 0dB로 들어갑니다.</p>}
+      {p16 && <><p className="warn">연주자에게 가는 소리가 바뀝니다. In-Ear를 빼고 있을 때 보내세요. 보내기 전에 콘솔의 ROUTING에서 P16 출력 화면을 열어, 아래 '지금 콘솔' 칸과 같은지 확인하세요. 실제 X32에서는 아직 시험하지 못했습니다.</p><Toggle on={same} onValue={setSame}>콘솔 화면과 같은 것을 확인했습니다</Toggle></>}
       {pv && <Toggle on={quiet} onValue={setQuiet}>48V를 바꾸는 동안 Main과 Bus 끄기 (약 2초)</Toggle>}
-      {plan?.notes.map((n) => <p key={n} className="warn small">{n}</p>)}
+      {plan?.notes.filter((n) => !n.part || !skip.has(n.part)).map((n) => <p key={n.text} className="warn small">{n.text}</p>)}
       {!plan ? <p className="small">콘솔에서 읽는 중…</p> : !rows.length ? <p>보낼 것이 없습니다. 콘솔과 프로젝트가 같습니다.</p> : <div className="tablewrap"><table><thead><tr><th>위치</th><th>항목</th><th>지금 콘솔</th><th>보낼 값</th></tr></thead><tbody>{rows.map((r) => <tr key={r.addr}><td>{r.where}</td><td>{r.part}</td><td className="small">{r.from}</td><td><b>{r.to}</b></td></tr>)}</tbody></table></div>}
-      {rows.length > 0 && <div className="bulk"><Btn kind="pri" disabled={busy || locked} onClick={() => void send()}>{locked ? '잠겨 있음: 위에서 풀기' : busy ? '보내는 중…' : `${rows.length}개 보내기`}</Btn><small>콘솔 화면은 한글을 표시하지 못해 이름을 영어로 바꿔 보냅니다.</small></div>}
+      {rows.length > 0 && <div className="bulk"><Btn kind="pri" disabled={busy || locked || (p16 && !same)} onClick={() => void send()}>{locked ? '잠겨 있음: 위에서 풀기' : busy ? '보내는 중…' : `${rows.length}개 보내기`}</Btn><small>콘솔 화면은 한글을 표시하지 못해 이름을 영어로 바꿔 보냅니다.</small></div>}
     </div></div>
   )
 }

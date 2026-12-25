@@ -2,6 +2,7 @@ import { josa } from './josa'
 import { limit, type ConsoleModel } from './consoles'
 import { chName, pad, portLabel } from './ops'
 import { itemType } from './catalog'
+import { PM, pmOnly, pmRoute, pmSlots, pmUsed } from './pmix'
 import type { Gear, Project } from './types'
 
 export type Level = 'error' | 'warn' | 'info'
@@ -78,7 +79,7 @@ export function checkProject(p: Project, con: ConsoleModel | null, gear: Gear[])
       const os = ids.map((i) => p.outputs.find((o) => o.id === i)!)
       add({ level: 'error', area: 'out', refs: ids, text: `출력 포트 ${josa(portLabel(p, os[0].dest), '이/가')} 겹칩니다: ${os.map(chName).join(', ')}` })
     }
-  const freeO = p.outputs.filter((o) => o.dest.port == null)
+  const freeO = p.outputs.filter((o) => o.dest.port == null && !pmOnly(p, o))
   if (freeO.length) add({ level: 'warn', area: 'out', refs: freeO.map((o) => o.id), text: `포트를 배정하지 않은 출력 ${freeO.length}개` })
   for (const o of p.outputs) {
     if (o.dest.port == null) continue
@@ -97,6 +98,21 @@ export function checkProject(p: Project, con: ConsoleModel | null, gear: Gear[])
   for (const o of p.outputs)
     if (['wedge', 'side', 'iem'].includes(o.use) && o.side !== 'R' && p.channels.length && !Object.keys(p.mix[o.id] ?? {}).length)
       add({ level: 'info', area: 'out', refs: [o.id], text: `${o.name}: Monitor로 보낼 채널을 아직 고르지 않았습니다` })
+
+  // Personal Mixer
+  const units = p.items.filter((i) => itemType(i.type).pm).length
+  if (p.pm.system) {
+    const sys = PM[p.pm.system], slots = pmSlots(p), used = pmUsed(p), route = pmRoute(p.pm.system, con)
+    if (units && !used) add({ level: 'warn', area: 'out', refs: [], text: `${sys.name}: 보낼 채널을 아직 정하지 않았습니다`, fix: "'출력'의 'P16·Aviom'에서 채우세요." })
+    const twice = slots.filter((s, k) => s && slots.findIndex((x) => x?.key === s.key) < k).map((s) => s!.name)
+    if (twice.length) add({ level: 'warn', area: 'out', refs: [], text: `${sys.name}: 같은 신호가 두 번 들어 있습니다: ${[...new Set(twice)].join(', ')}` })
+    if (sys.max && units > sys.max) add({ level: 'error', area: 'out', refs: [], text: `${sys.unit}은 ${sys.max}대까지 연결할 수 있는데 ${units}대가 있습니다` })
+    if (used && con && !route.direct) add({ level: 'info', area: 'console', refs: [], text: `${sys.name}: ${route.text}` })
+    if (used && !route.direct && p.pm.via === 'analog' && localOut != null) {
+      const taken = p.outputs.filter((o) => o.dest.box === 'local' && o.dest.port != null).length
+      if (taken + used > localOut) add({ level: 'error', area: 'out', refs: [], text: `콘솔 XLR 출력이 모자랍니다: ${sys.name}에 ${used}개, 다른 출력에 ${taken}개가 필요한데 ${con!.model}은 ${localOut}개입니다`, fix: 'Digital로 보내거나, 다른 출력을 Stagebox로 옮기세요.' })
+    }
+  }
 
   // 콘솔
   if (!con) {
@@ -151,7 +167,7 @@ export function packingList(p: Project): { key: string; group: string; name: str
   push('마이크·DI', micCount(p))
   const count = (l: string[]) => l.filter(Boolean).reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>())
   push('스탠드', count(p.channels.map((c) => c.stand)))
-  push('케이블', count([...p.channels.filter((c) => c.connector !== 'USB' && c.connector !== '네트워크').map((c) => `${c.connector} 케이블`), ...p.outputs.map(() => 'XLR 케이블')]))
+  push('케이블', count([...p.channels.filter((c) => c.connector !== 'USB' && c.connector !== '네트워크').map((c) => `${c.connector} 케이블`), ...p.outputs.filter((o) => !pmOnly(p, o)).map(() => 'XLR 케이블'), ...p.items.filter((i) => itemType(i.type).pm || i.type === 'p16d').map(() => 'CAT5e 케이블')]))
   push('Stagebox', count(p.boxes.map((b) => b.model || `${b.name} (${b.ins}입력/${b.outs}출력)`)))
   push('무대 장비', count(p.items.filter((i) => !['연주자', '마이크·DI'].includes(itemType(i.type).cat) && !['stagebox', 'note'].includes(i.type)).map((i) => itemType(i.type).name)))
   return rows

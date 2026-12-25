@@ -39,6 +39,7 @@ export class SimConsole {
     ;['Lead Mon', 'Vox Mon', 'Drum Mon', 'Gtr Mon'].forEach((x, k) => { v(A.name(BUSES[k]), x); v(A.fader(BUSES[k]), dbFader(0)) })
     ;['Drums', '', 'Band', 'Vocals'].forEach((x, k) => v(A.name(DCAS[k]), x))
     DCAS.forEach((d) => v(A.fader(d), dbFader(0)))
+    for (let n = 1; n <= 16; n++) { v(A.p16(n, 'src'), 25 + n); v(A.p16(n, 'pos'), 2) } // 콘솔 기본값: 채널 1~16의 Direct Out
     v(A.fader(MAIN), dbFader(-5)); v(A.name(MAIN), 'LR'); v(A.fader(MONO), 0)
     AUXS.forEach((a) => v(`${a.key}/config/name`, ''))
   }

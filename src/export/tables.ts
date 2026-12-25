@@ -1,11 +1,12 @@
 import { packingList } from '../domain/checks'
 import { GROUPS, OUT_KINDS, OUT_USES, PHANTOMS } from '../domain/catalog'
 import { chName, pad, portLabel } from '../domain/ops'
+import { PM, pmSlots } from '../domain/pmix'
 import { cueName, CUE_KINDS, lenText, starts } from '../domain/run'
 import type { Project } from '../domain/types'
 
 export type Cell = string | number
-export type TableKey = 'in' | 'out' | 'mix' | 'patch' | 'songs' | 'pack'
+export type TableKey = 'in' | 'out' | 'mix' | 'pm' | 'patch' | 'songs' | 'pack'
 export interface Table { key: TableKey; title: string; cols: string[]; rows: Cell[][] }
 export const LEVEL_NAMES = ['', '작게', '보통', '크게']
 const head = <T extends { side: string | null }>(l: T[]) => l.filter((x) => x.side !== 'R')
@@ -22,6 +23,8 @@ export function tables(p: Project): Table[] {
       rows: p.outputs.map((o) => [chName(o), OUT_USES[o.use], OUT_KINDS[o.kind] + (o.bus ? ` ${o.bus}` : ''), portLabel(p, o.dest), o.notes]) },
     { key: 'mix', title: 'Monitor Mix', cols: ['채널', ...mixes.map(both)],
       rows: mixes.length ? head(p.channels).map((c) => [both(c), ...mixes.map((o) => LEVEL_NAMES[p.mix[o.id]?.[c.id] ?? 0])]) : [] },
+    { key: 'pm', title: p.pm.system ? `${PM[p.pm.system].name} 채널표` : '', cols: ['번호', '이름', '콘솔에서'],
+      rows: p.pm.system && pmSlots(p).some(Boolean) ? pmSlots(p).map((s, k) => [k + 1, s?.name ?? '', s?.from ?? '']) : [] },
     { key: 'patch', title: 'Patch 표', cols: ['위치', '단자', '방향', '연결된 것'],
       rows: [...p.boxes.map((b) => [b.id, b.name] as const), ['local', '콘솔 본체'] as const].flatMap(([id, name]) => [
         ...p.channels.map((c, i) => ({ c, i })).filter(({ c }) => c.src.box === id && c.src.port != null).sort((a, b) => a.c.src.port! - b.c.src.port!).map(({ c, i }): Cell[] => [name, c.src.port!, '입력', `CH ${pad(i + 1)} ${chName(c)}`]),

@@ -1,4 +1,4 @@
-import type { Connector, Gear, GearKind, Group, OutKind, OutUse, Phantom, Protocol } from './types'
+import type { Connector, Gear, GearKind, Group, OutKind, OutUse, Phantom, PmKey, Protocol } from './types'
 
 export const GROUPS: Record<Group, string> = {
   drum: '드럼', bass: '베이스', guitar: '기타', keys: '건반', vocal: '보컬', speech: '스피치', track: '재생', etc: '그 외',
@@ -13,7 +13,7 @@ export const OUT_USES: Record<OutUse, string> = {
 }
 export const GEAR_KINDS: Record<GearKind, string> = {
   dynamic: 'Dynamic 마이크', condenser: 'Condenser 마이크', ribbon: 'Ribbon 마이크', wireless: '무선 마이크',
-  'di-active': 'Active DI', 'di-passive': 'Passive DI', speaker: '스피커', iem: 'In-Ear', stand: '스탠드', cable: '케이블', etc: '그 외',
+  'di-active': 'Active DI', 'di-passive': 'Passive DI', speaker: '스피커', iem: 'In-Ear', pmix: 'Personal Mixer', stand: '스탠드', cable: '케이블', etc: '그 외',
 }
 export const MIC_KINDS: GearKind[] = ['dynamic', 'condenser', 'ribbon', 'wireless', 'di-active', 'di-passive']
 
@@ -33,6 +33,8 @@ export const DEFAULT_GEAR: Omit<Gear, 'id'>[] = [
   G('무선 핸드 마이크', 'wireless'), G('무선 헤드셋 마이크', 'wireless'), G('구즈넥 Condenser', 'condenser'),
   G('Active DI', 'di-active'), G('Passive DI', 'di-passive'),
   G('T자 스탠드', 'stand'), G('짧은 스탠드', 'stand'), G('XLR 케이블', 'cable'),
+  G('Behringer P16-M', 'pmix'), G('Behringer P16-D', 'pmix'), G('Behringer P16-I', 'pmix'), G('CAT5e 케이블', 'cable'),
+  G('Aviom A360', 'pmix'), G('Aviom A320', 'pmix'), G('Aviom AN-16/i', 'pmix'), G('Allen & Heath ME-500', 'pmix'), G('Allen & Heath ME-1', 'pmix'), G('Allen & Heath ME-U', 'pmix'),
 ]
 
 export interface ChannelSeed {
@@ -59,6 +61,8 @@ export interface ItemType {
   ch?: ChannelSeed[]
   out?: OutputSeed[]
   box?: boolean
+  pm?: PmKey // Personal Mixer
+  find?: string // 찾기에서 같이 걸리는 말
   under?: boolean // 다른 장비 아래에 깔리는 것
 }
 
@@ -99,6 +103,10 @@ export const ITEM_TYPES: ItemType[] = [
   { key: 'podium', name: '연단', cat: '마이크·DI', w: 0.8, h: 0.5, group: 'speech', ch: [{ name: '연단', mic: '구즈넥 Condenser', group: 'speech' }] },
   { key: 'wedge', name: 'Wedge Monitor', cat: 'Monitor·스피커', w: 0.6, h: 0.42, group: 'etc', out: [{ name: 'Wedge', kind: 'mix', use: 'wedge' }] },
   { key: 'iem', name: 'In-Ear', cat: 'Monitor·스피커', w: 0.32, h: 0.32, group: 'etc', out: [{ name: 'In-Ear', kind: 'mix', use: 'iem', stereo: true }] },
+  { key: 'p16', name: 'P16-M', cat: 'Monitor·스피커', w: 0.32, h: 0.24, group: 'etc', pm: 'p16', find: 'behringer powerplay ultranet p16-hq personal mixer 개인 모니터 믹서' },
+  { key: 'p16d', name: 'P16-D', cat: 'Monitor·스피커', w: 0.48, h: 0.2, group: 'etc', find: 'behringer powerplay ultranet 분배기 hub' },
+  { key: 'aviom', name: 'Aviom', cat: 'Monitor·스피커', w: 0.32, h: 0.24, group: 'etc', pm: 'aviom', find: 'a360 a320 a-16ii 아비옴 에이비옴 personal mixer 개인 모니터 믹서' },
+  { key: 'pmix', name: 'Personal Mixer', cat: 'Monitor·스피커', w: 0.32, h: 0.24, group: 'etc', pm: 'etc', find: 'me-1 me-500 allen heath roland m-48 hear back livemix mymix 개인 모니터 믹서' },
   { key: 'side', name: 'Side Fill', cat: 'Monitor·스피커', w: 0.7, h: 0.6, group: 'etc', out: [{ name: 'Side Fill', kind: 'mix', use: 'side' }] },
   { key: 'pa', name: 'Main 스피커', cat: 'Monitor·스피커', w: 0.7, h: 0.6, group: 'etc', out: [{ name: 'Main', kind: 'main', use: 'pa' }] },
   { key: 'sub', name: 'Subwoofer', cat: 'Monitor·스피커', w: 0.8, h: 0.7, group: 'etc', out: [{ name: 'Sub', kind: 'sub', use: 'pa' }] },

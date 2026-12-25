@@ -19,7 +19,7 @@ export function newProject(name: string): Project {
   return {
     schema: SCHEMA_VERSION, id: uid(), name, venue: '', date: today(), memo: '', template: false, createdAt: now, updatedAt: now,
     stage: { width: 10, height: 6, unit: 'm', shape: 'rect', grid: 0.5 },
-    items: [], channels: [], outputs: [], boxes: [], consoleId: null, mix: {}, songs: [], startAt: '', endAt: '', checks: {}, packed: {}, base: null, shareId: null,
+    items: [], channels: [], outputs: [], boxes: [], consoleId: null, mix: {}, pm: { system: null, size: 16, slots: [], tap: 7, via: 'net' }, songs: [], startAt: '', endAt: '', checks: {}, packed: {}, base: null, shareId: null,
   }
 }
 
@@ -62,7 +62,8 @@ export function addItem(p: Project, key: string, x: number, y: number): { projec
   const label = t.box ? uniqueName('SB1', new Set(p.boxes.map((b) => b.name))).replace(/^SB1 (\d+)$/, 'SB$1') : uniqueName(t.name, new Set(p.items.map((i) => i.label)))
   const item = makeItem(t, x, y, label)
   const boxes = t.box ? [...p.boxes, { id: uid(), name: label, model: '', ins: 16, outs: 8, protocol: '미정' as const, itemId: item.id }] : p.boxes
-  return { project: { ...p, items: t.under ? [item, ...p.items] : [...p.items, item], boxes }, item }
+  const pm = t.pm && !p.pm.system ? { ...p.pm, system: t.pm } : p.pm
+  return { project: { ...p, pm, items: t.under ? [item, ...p.items] : [...p.items, item], boxes }, item }
 }
 
 /** 장비 삭제. withLinked면 연결된 채널·출력도 지우고, 아니면 연결만 끊는다. */
@@ -189,6 +190,7 @@ const prune = (p: Project, ids: Set<string>): Project => ({
   ...p,
   mix: Object.fromEntries(Object.entries(p.mix).filter(([k]) => !ids.has(k)).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).filter(([c]) => !ids.has(c)))])),
   checks: Object.fromEntries(Object.entries(p.checks).filter(([k]) => !ids.has(k))),
+  pm: p.pm.slots.some((k) => k && ids.has(k.slice(3))) ? { ...p.pm, slots: p.pm.slots.map((k) => (k && ids.has(k.slice(3)) ? null : k)) } : p.pm,
   songs: p.songs.map((s) => (s.off.some((x) => ids.has(x)) ? { ...s, off: s.off.filter((x) => !ids.has(x)) } : s)),
 })
 /** 한쪽만 남은 Stereo는 Mono로 되돌린다. */
@@ -281,7 +283,7 @@ export function autoPatchOut(p: Project, box: string, max: number): Project {
   return {
     ...p,
     outputs: p.outputs.map((o) => {
-      if (o.dest.port != null) return o
+      if (o.dest.port != null || p.pm.slots.includes(`ou:${o.id}`)) return o // Personal Mixer로만 가는 Bus는 단자가 필요 없다
       while (used.has(n)) n++
       if (n > max) return o
       used.add(n)
@@ -313,6 +315,14 @@ const list = (x: unknown, max = 500): Record<string, unknown>[] => (Array.isArra
 const sid = (x: unknown): string | null => (typeof x === 'string' && x ? x.slice(0, 40) : null)
 const port = (x: unknown): PortRef => (isObj(x) ? { box: sid(x.box) ?? 'local', port: typeof x.port === 'number' ? Math.round(num(x.port, 1, 1, 999)) : null } : { ...LOCAL })
 
+const pmOf = (x: unknown): Project['pm'] => {
+  const o = isObj(x) ? x : {}
+  const size = Math.round(num(o.size, 16, 1, 64))
+  return {
+    system: (['p16', 'aviom', 'me', 'm48', 'etc'] as const).find((k) => k === o.system) ?? null, size, tap: Math.round(num(o.tap, 7, 0, 8)), via: o.via === 'analog' ? 'analog' : 'net',
+    slots: Array.isArray(o.slots) ? o.slots.slice(0, size).map((k) => (typeof k === 'string' && /^(ch|ou):.{1,40}$/.test(k) ? k : null)) : [],
+  }
+}
 const hm = (x: unknown): string => (typeof x === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x) ? x : '')
 /** 외부 파일·서버에서 온 데이터를 현재 스키마로 맞춘다. 형식이 아니면 null. */
 export function parseProject(raw: unknown): Project | null {
@@ -349,7 +359,7 @@ export function parseProject(raw: unknown): Project | null {
     createdAt: num(raw.createdAt, d.createdAt, 0, 1e15), updatedAt: num(raw.updatedAt, d.updatedAt, 0, 1e15),
     stage: { width: num(st.width, 10, 1, 200), height: num(st.height, 6, 1, 200), unit: st.unit === 'ft' ? 'ft' : 'm', shape: pick(st.shape, ['rect', 'curve', 'thrust'], 'rect'), grid: num(st.grid, 0.5, 0.05, 10) },
     items, channels, outputs, boxes, consoleId: sid(raw.consoleId), mix, checks,
-    startAt: hm(raw.startAt), endAt: hm(raw.endAt),
+    pm: pmOf(raw.pm), startAt: hm(raw.startAt), endAt: hm(raw.endAt),
     songs: list(raw.songs, 200).map((s) => ({ id: sid(s.id) ?? uid(), kind: pick(s.kind, ['song', 'talk', 'break', 'change'], 'song'), sec: typeof s.sec === 'number' ? Math.round(num(s.sec, 0, 0, 86400)) : null, title: str(s.title, 200), key: str(s.key, 20), bpm: typeof s.bpm === 'number' ? num(s.bpm, 100, 20, 400) : null, lead: str(s.lead, 120), notes: str(s.notes), off: Array.isArray(s.off) ? s.off.filter((x): x is string => typeof x === 'string') : [] })),
     packed: isObj(raw.packed) ? Object.fromEntries(Object.entries(raw.packed).map(([k, v]) => [k, v === true])) : {},
     base: base && baselineOf(base), shareId: sid(raw.shareId),
@@ -364,7 +374,7 @@ export function parseLibrary(raw: unknown): Library {
   return {
     schema: SCHEMA_VERSION, updatedAt: num(raw.updatedAt, 0, 0, 1e15),
     gear: Array.isArray(raw.gear) ? list(raw.gear, 2000).map((g): Gear => ({
-      id: sid(g.id) ?? uid(), name: str(g.name, 120), kind: pick(g.kind, ['dynamic', 'condenser', 'ribbon', 'wireless', 'di-active', 'di-passive', 'speaker', 'iem', 'stand', 'cable', 'etc'], 'etc'),
+      id: sid(g.id) ?? uid(), name: str(g.name, 120), kind: pick(g.kind, ['dynamic', 'condenser', 'ribbon', 'wireless', 'di-active', 'di-passive', 'speaker', 'iem', 'pmix', 'stand', 'cable', 'etc'], 'etc'),
       qty: typeof g.qty === 'number' ? Math.round(num(g.qty, 0, 0, 9999)) : null, out: Math.round(num(g.out, 0, 0, 9999)), place: str(g.place, 200), note: str(g.note),
     })) : d.gear,
     consoleEdits: edits, consoles: list(raw.consoles, 100).map((x) => ({ id: sid(x.id) ?? uid(), maker: str(x.maker, 80), model: str(x.model, 80) })),

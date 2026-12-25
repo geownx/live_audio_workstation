@@ -335,6 +335,13 @@ body:has(.rtabig) .rackbar.dead { position: fixed; inset: auto 0 0; z-index: 61;
 }
 body:has(.rtabig.full) .rackbar.dead { position: fixed; inset: auto 0 0; z-index: 61; }
 
+/* P16·Aviom */
+.pm { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; max-width: 1080px; } .pm aside p { margin: 2px 0 0; } .pmnotes { margin: 0; padding-left: 18px; display: grid; gap: 5px; color: var(--dim); }
+.pmslots { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-template-rows: repeat(8, auto); gap: 8px 16px; } .pmslots:has(> li:nth-child(17)) { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.pmslots li { display: flex; align-items: center; gap: 10px; background: var(--panel); border-radius: 10px; padding: 6px 8px 6px 12px; box-shadow: inset 4px 0 0 var(--g, transparent); } .pmslots b { width: 26px; font-variant-numeric: tabular-nums; } .pmslots select { flex: 1; min-width: 0; } .pmslots .none { box-shadow: none; } .pmslots .none b, .pmslots .none select { color: var(--dim); }
+@media (max-width: 899px) { .pm { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 719px) { .pmslots { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+
 /* 공연 화면 */
 .runtime { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 17px; color: var(--dim); font-variant-numeric: tabular-nums; } .runtime b { color: var(--ink); font-weight: 700; } .runtime .over, .runtime .over b { color: var(--err); font-weight: 700; }
 .runbar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; } .runbar .field { margin: 0; } .runbar .field { width: 168px; max-width: calc(50% - 8px); } .runbar p { display: grid; } .runbar p b { font-size: 20px; font-variant-numeric: tabular-nums; }

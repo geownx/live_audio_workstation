@@ -7,6 +7,8 @@ import type { Output, Project } from '../domain/types'
 import { edit } from '../store/store'
 import { Btn, cx, Empty, IconBtn, Seg, Sheet, usePhone } from '../ui/common'
 import { OutputForm, PortButton } from '../ui/forms'
+import { pmOnly } from '../domain/pmix'
+import { PmView } from './PmView'
 
 const LEVEL = ['', '작게', '보통', '크게']
 export const heads = <T extends { side: string | null }>(l: T[]) => l.filter((x) => x.side !== 'R')
@@ -15,7 +17,7 @@ export const busName = (p: Project, o: Output) => {
   return n[0] == null ? OUT_KINDS[o.kind] : `${OUT_KINDS[o.kind]} ${n.join('/')}`
 }
 export function Outputs({ p }: { p: Project }) {
-  const [tab, setTab] = useState<'list' | 'mix'>('list')
+  const [tab, setTab] = useState<'list' | 'mix' | 'pm'>('list')
   const [open, setOpen] = useState<string | null>(null)
   const phone = usePhone()
   const cur = p.outputs.find((o) => o.id === open)
@@ -23,14 +25,14 @@ export function Outputs({ p }: { p: Project }) {
   return (
     <div className="view">
       <div className="head"><h1>출력</h1>
-        <Seg label="보기" value={tab} onValue={setTab} options={[['list', '출력 목록'], ['mix', 'Monitor Mix']]} />
+        <Seg label="보기" value={tab} onValue={setTab} options={[['list', '출력 목록'], ['mix', 'Monitor Mix'], ['pm', 'P16·Aviom']]} />
         {tab === 'list' && <Btn kind="pri" onClick={add}><Plus />출력</Btn>}
       </div>
-      {tab === 'mix' ? <MixSheet p={p} /> : !p.outputs.length ? <Empty title="아직 출력이 없습니다"><p>Main 스피커, Wedge, In-Ear, 방송으로 나가는 소리를 여기에 적습니다.</p></Empty> : phone ? (
+      {tab === 'mix' ? <MixSheet p={p} /> : tab === 'pm' ? <PmView p={p} /> : !p.outputs.length ? <Empty title="아직 출력이 없습니다"><p>Main 스피커, Wedge, In-Ear, 방송으로 나가는 소리를 여기에 적습니다.</p></Empty> : phone ? (
         <div className="cards">{heads(p.outputs).map((o) => (
           <button type="button" key={o.id} className="crow" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }} onClick={() => setOpen(o.id)}>
             <span><b>{o.name || '이름 없음'}{o.pair && ' L/R'}</b><small>{busName(p, o)} · {OUT_USES[o.use]}</small></span>
-            <span className={cx('chip', o.dest.port == null && 'empty-port')}>{portLabel(p, o.dest)}</span>
+            <span className={cx('chip', o.dest.port == null && !pmOnly(p, o) && 'empty-port')}>{pmOnly(p, o) ? 'P16·Aviom' : portLabel(p, o.dest)}</span>
           </button>
         ))}</div>
       ) : (

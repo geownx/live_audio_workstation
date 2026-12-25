@@ -1,4 +1,5 @@
 import { chName, makeChannel, pad, uid } from '../domain/ops'
+import { pmOnly, pmSlots, TAPS } from '../domain/pmix'
 import { cueName } from '../domain/run'
 import type { Channel, Project } from '../domain/types'
 import { asciiName } from './ascii'
@@ -7,10 +8,14 @@ import { A, BLOCKS, BUSES, CHS, COLORS, colorGroup, dbFader, dec, enc, GROUP_COL
 
 /** 프로젝트의 Stagebox가 콘솔 어디에 꽂혀 있는지 */
 export type BoxMap = Record<string, { bank: 'local' | 'A' | 'B'; first: number }>
-export type Part = '이름' | '색' | '입력 소스' | '48V' | 'Stereo' | 'DCA' | 'Main 보내기' | 'Bus 이름' | 'Monitor Mix'
-export const PARTS: Part[] = ['이름', '색', '입력 소스', '48V', 'Stereo', 'DCA', 'Main 보내기', 'Bus 이름', 'Monitor Mix']
+export type Part = '이름' | '색' | '입력 소스' | '48V' | 'Stereo' | 'DCA' | 'Main 보내기' | 'Bus 이름' | 'Monitor Mix' | 'P16'
+export const PARTS: Part[] = ['이름', '색', '입력 소스', '48V', 'Stereo', 'DCA', 'Main 보내기', 'Bus 이름', 'Monitor Mix', 'P16']
 export interface Row { part: Part; where: string; addr: string; from: string; to: string; v: Val; ch?: number }
+/** 안내. part가 있으면 그 항목을 보낼 때만 보여 준다 */
+export interface Note { part: Part | null; text: string }
 export const ROUTE = '/config/routing/routswitch'
+/** 채널 Send의 신호 위치 */
+const SEND_TYPES = ['Input', 'Pre EQ', 'Post EQ', 'Pre Fader', 'Post Fader', 'Subgroup']
 export const MIX_DB = [null, -20, -10, 0]
 
 export const consoleJacks = (): (Jack | null)[] =>
@@ -33,8 +38,9 @@ export const headamp = (ch: number): number | null => {
 }
 
 /** 콘솔 값과 다른 것만 뽑는다. Fader·EQ·Gain은 건드리지 않는다. */
-export function pushPlan(p: Project, map: BoxMap): { rows: Row[]; notes: string[] } {
-  const rows: Row[] = [], notes: string[] = []
+export function pushPlan(p: Project, map: BoxMap): { rows: Row[]; notes: Note[] } {
+  const rows: Row[] = [], notes: Note[] = []
+  const note = (part: Part | null, text: string) => { if (!notes.some((n) => n.text === text)) notes.push({ part, text }) }
   const jacks = consoleJacks()
   const add = (part: Part, where: string, addr: string, v: Val, text: (v: Val) => string, ch?: number) => {
     const cur = x32.vals.get(addr)
@@ -42,7 +48,7 @@ export function pushPlan(p: Project, map: BoxMap): { rows: Row[]; notes: string[
     rows.push({ part, where, addr, from: text(cur), to: text(v), v, ch })
   }
   const onoff = (v: Val) => (v ? '켬' : '끔')
-  if (p.channels.length > 32) notes.push(`X32 입력은 32채널이라 ${p.channels.length - 32}개는 보내지 않습니다.`)
+  if (p.channels.length > 32) note(null, `X32 입력은 32채널이라 ${p.channels.length - 32}개는 보내지 않습니다.`)
   p.channels.slice(0, 32).forEach((c, k) => {
     const st = CHS[k], where = `CH ${st.short}`
     add('이름', where, A.name(st), asciiName(chName(c)), (v) => String(v) || '(없음)')
@@ -52,7 +58,7 @@ export function pushPlan(p: Project, map: BoxMap): { rows: Row[]; notes: string[
     let moved = false
     if (want) {
       const slot = jacks.findIndex((j) => j && j.bank === want.bank && j.port === want.port)
-      if (slot < 0) notes.push(`${where} ${chName(c)}: ${jackName(want)} 단자가 콘솔 입력 Routing에 없습니다. 콘솔의 ROUTING 화면에서 먼저 넣어 주세요.`)
+      if (slot < 0) note('입력 소스', `${where} ${chName(c)}: ${jackName(want)} 단자가 콘솔 입력 Routing에 없습니다. 콘솔의 ROUTING 화면에서 먼저 넣어 주세요.`)
       else { moved = slot + 1 !== src; src = slot + 1; add('입력 소스', where, `${st.key}/config/source`, slot + 1, (v) => sourceName(Number(v), jacks)) }
     }
     if (c.phantom !== 'check') {
@@ -65,23 +71,63 @@ export function pushPlan(p: Project, map: BoxMap): { rows: Row[]; notes: string[
     if (c.side === 'L') {
       const r = p.channels[k + 1]
       if (k % 2 === 0 && r?.pair === c.pair) add('Stereo', `CH ${st.short}-${two(st.n + 1)}`, A.link(st.n), 1, (v) => (v ? '묶음' : '따로'))
-      else notes.push(`${chName(c)}: X32는 홀수 번호에서 시작하는 두 채널만 Stereo로 묶을 수 있습니다.`)
+      else note('Stereo', `${chName(c)}: X32는 홀수 번호에서 시작하는 두 채널만 Stereo로 묶을 수 있습니다.`)
     } else if (!c.side && k % 2 === 0 && p.channels[k + 1] && !p.channels[k + 1].side) add('Stereo', `CH ${st.short}-${two(st.n + 1)}`, A.link(st.n), 0, (v) => (v ? '묶음' : '따로'))
   })
   for (const o of p.outputs) {
     if (o.kind !== 'mix' || !o.bus || o.bus > 16) continue
     const b = BUSES[o.bus - 1]
     add('Bus 이름', b.label, A.name(b), asciiName(chName(o)), (v) => String(v) || '(없음)')
-    if (o.side === 'L' && o.bus % 2 === 1 && p.outputs.some((x) => x.pair === o.pair && x.side === 'R' && x.bus === o.bus! + 1)) add('Stereo', `Bus ${o.bus}-${o.bus + 1}`, A.busLink(o.bus), 1, (v) => (v ? '묶음' : '따로'))
+    const own = p16Bus(p, o) // P16으로만 가는 묶음은 Send까지 같이 보내야 소리가 난다
+    if (o.side === 'L' && o.bus % 2 === 1 && p.outputs.some((x) => x.pair === o.pair && x.side === 'R' && x.bus === o.bus! + 1)) add(own ? 'P16' : 'Stereo', `Bus ${o.bus}-${o.bus + 1}`, A.busLink(o.bus), 1, (v) => (v ? '묶음' : '따로'))
+    if (own) add('P16', b.label, A.on(b), 1, onoff)
     const mix = p.mix[p.outputs.find((x) => o.pair && x.pair === o.pair && x.side === 'L')?.id ?? o.id] ?? {}
     p.channels.slice(0, 32).forEach((c, k) => {
       const lead = c.pair ? p.channels.find((x) => x.pair === c.pair && x.side === 'L')?.id ?? c.id : c.id
       const d = MIX_DB[mix[lead] ?? 0]
-      if (d != null) add('Monitor Mix', `CH ${two(k + 1)} → ${b.label}`, A.send(CHS[k], o.bus!, 'level'), Math.round(dbFader(d) * 1000) / 1000, (v) => (Number(v) ? `${Math.round((Number(v) >= 0.5 ? 40 * Number(v) - 30 : Number(v) >= 0.25 ? 80 * Number(v) - 50 : 160 * Number(v) - 70) * 10) / 10}dB` : '-∞'))
+      if (d == null) return
+      const to = `CH ${two(k + 1)} → ${b.label}`
+      if (own) {
+        add('P16', to, A.send(CHS[k], o.bus!, 'on'), 1, onoff)
+        if (o.bus! % 2) add('P16', to, A.send(CHS[k], o.bus!, 'type'), 3, (v) => SEND_TYPES[Number(v)] ?? String(v)) // 콘솔 Fader를 따라가지 않게
+        if (o.bus! % 2 && c.side) add('P16', to, A.send(CHS[k], o.bus!, 'pan'), c.side === 'L' ? 0 : 1, (v) => `Pan ${Math.round(Number(v) * 200 - 100)}`)
+      }
+      add(own ? 'P16' : 'Monitor Mix', to, A.send(CHS[k], o.bus!, 'level'), Math.round(dbFader(d) * 1000) / 1000, (v) => (Number(v) ? `${Math.round((Number(v) >= 0.5 ? 40 * Number(v) - 30 : Number(v) >= 0.25 ? 80 * Number(v) - 50 : 160 * Number(v) - 70) * 10) / 10}dB` : '-∞'))
     })
   }
-  return { rows, notes: [...new Set(notes)] }
+  if (p.pm.system === 'p16') {
+    const slots = pmSlots(p).slice(0, 16)
+    slots.forEach((s, k) => {
+      if (!s) return
+      const src = p16Source(p, s.key)
+      if (src == null) { note('P16', `P16 ${k + 1}번 ${s.name}: X32가 P16으로 보낼 수 없는 신호라 뺐습니다.`); return }
+      add('P16', `P16 ${two(k + 1)}`, A.p16(k + 1, 'src'), src, (v) => p16Name(Number(v)))
+      add('P16', `P16 ${two(k + 1)}`, A.p16(k + 1, 'pos'), src > 3 ? p.pm.tap : 8, (v) => TAPS[Number(v)] ?? String(v))
+    })
+    const empty = slots.filter((s) => !s).length
+    if (empty && empty < 16) note('P16', `P16의 빈 칸 ${empty}개는 콘솔 설정을 그대로 둡니다.`)
+  }
+  // 콘솔의 P16 화면과 비교하기 쉽게 P16 출력 1~16번을 맨 위에 둔다
+  const out = (r: Row) => (r.addr.startsWith('/outputs/p16') ? 0 : 1)
+  return { rows: rows.sort((a, b) => out(a) - out(b)), notes }
 }
+// P16 출력의 신호 번호. 공개된 X32 장면 파일(채널 1 = 26, Bus 1 = 4)과 설명서의 기본값으로 맞춘 것이고, 확인된 신호만 보낸다.
+export function p16Source(p: Project, key: string): number | null {
+  const id = key.slice(3)
+  if (key.startsWith('ch:')) { const k = p.channels.findIndex((c) => c.id === id); return k >= 0 && k < 32 ? 26 + k : null }
+  const o = p.outputs.find((x) => x.id === id)
+  if (o?.kind === 'main') return o.side === 'L' ? 1 : o.side === 'R' ? 2 : null
+  if (o?.kind === 'mix' && o.bus && o.bus <= 16) return 3 + o.bus
+  return o?.kind === 'matrix' && o.bus && o.bus <= 6 ? 19 + o.bus : null
+}
+export const p16Name = (v: number) => (v === 0 ? '끔' : v === 1 ? 'Main L' : v === 2 ? 'Main R' : v === 3 ? 'Mono/Center' : v < 20 ? `Bus ${v - 3}` : v < 26 ? `Matrix ${v - 19}` : v < 58 ? `CH ${two(v - 25)}` : `다른 신호 (${v}번)`)
+const p16Bus = (p: Project, o: Project['outputs'][number]) => p.pm.system === 'p16' && o.kind === 'mix' && p.outputs.some((x) => (x.id === o.id || (!!o.pair && x.pair === o.pair)) && pmOnly(p, x))
+/** P16을 보내기 전에 읽어야 하는 주소. 전용 Bus로 가는 Send도 포함한다. */
+export const p16Addrs = (p: Project): string[] => (p.pm.system !== 'p16' ? [] : [
+  ...Array.from({ length: 16 }, (_, k) => [A.p16(k + 1, 'src'), A.p16(k + 1, 'pos')]).flat(),
+  ...p.outputs.filter((o) => o.bus && o.bus <= 16 && p16Bus(p, o)).flatMap((o) => [A.on(BUSES[o.bus! - 1]), ...(o.bus! % 2 ? [A.busLink(o.bus!)] : []),
+    ...p.channels.slice(0, 32).flatMap((_, k) => [A.send(CHS[k], o.bus!, 'on'), ...(o.bus! % 2 ? [A.send(CHS[k], o.bus!, 'type'), A.send(CHS[k], o.bus!, 'pan')] : [])])]),
+])
 export const mixAddrs = (p: Project) => p.outputs.filter((o) => o.kind === 'mix' && o.bus && o.bus <= 16).flatMap((o) => p.channels.slice(0, 32).map((_, k) => A.send(CHS[k], o.bus!, 'level')))
 
 export async function push(rows: Row[], quiet: boolean): Promise<{ sent: number; failed: string[] }> {
@@ -133,7 +179,16 @@ export function pull(p: Project, map: BoxMap): { project: Project; added: number
     const [a, b] = [channels[k], channels[k + 1]]
     if (x32.num(A.link(k + 1)) && !a.pair && !b.pair) { const pair = uid(); channels[k] = { ...a, pair, side: 'L' }; channels[k + 1] = { ...b, pair, side: 'R', name: a.name } }
   }
-  return { project: { ...p, channels }, added, changed }
+  let pm = p.pm
+  if (pm.system === 'p16' && !pm.slots.some(Boolean) && x32.vals.has(A.p16(1, 'src'))) {
+    const slots = Array.from({ length: 16 }, (_, k) => {
+      const v = x32.num(A.p16(k + 1, 'src'))
+      const c = v >= 26 && v < 58 ? channels[v - 26] : null, o = v >= 4 && v < 20 ? p.outputs.find((x) => x.kind === 'mix' && x.bus === v - 3) : null
+      return c ? `ch:${c.id}` : o ? `ou:${o.id}` : null
+    })
+    if (slots.some(Boolean)) { pm = { ...pm, slots }; changed++ }
+  }
+  return { project: { ...p, channels, pm }, added, changed }
 }
 
 /** 이 순서에서 안 쓰는 채널을 끈다. 앞 순서 때문에 껐던 채널만 다시 켠다. */

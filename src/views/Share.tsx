@@ -7,7 +7,7 @@ import { Btn, Empty } from '../ui/common'
 import { go, link } from '../ui/route'
 import { Paper } from './Docs'
 
-const ALL = new Set(['stage', 'in', 'out', 'mix', 'patch', 'songs'])
+const ALL = new Set(['stage', 'in', 'out', 'mix', 'pm', 'patch', 'songs'])
 /** 공유 링크로 들어온 사람이 보는 읽기 전용 화면. 로그인하지 않아도 열린다. */
 export function Share({ token }: { token: string }) {
   const [p, setP] = useState<Project | null>(null)
