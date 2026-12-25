@@ -49,7 +49,7 @@
 
 `main`에 올리면 `.github/workflows/pages.yml`이 테스트하고 배포합니다. 저장소 `Settings > Pages > Source`를 **GitHub Actions**로 한 번 바꿔야 합니다.
 
-PC 앱은 버전 태그를 올리면 만들어집니다: `git tag v1.1.0 && git push origin v1.1.0`. 끝나면 웹사이트에 받기 버튼이 생깁니다.
+PC 앱은 버전 태그를 올리면 만들어집니다: `git tag v1.1.0 && git push origin v1.1.0`. GitHub의 Windows·Mac 컴퓨터에서 설치하고 켜 본 뒤, 통과해야만 공개됩니다. 끝나면 웹사이트에 받기 버튼이 생깁니다.
 
 ## 로그인 켜기 (Firebase, 무료 Spark 요금제)
 

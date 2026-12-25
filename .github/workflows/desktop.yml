@@ -17,6 +17,24 @@ jobs:
         working-directory: desktop
       - run: npm run dist
         working-directory: desktop
+      # 만든 설치 파일로 실제 설치해서 켜 본다. 안 켜지면 공개하지 않는다.
+      - name: 설치하고 켜 보기 (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem desktop/dist/LIVE-AUDIO-WORKSTATION-*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'LIVE AUDIO WORKSTATION.exe' | Select-Object -First 1
+          if (-not $exe) { throw '설치된 앱을 찾지 못했습니다' }
+          node desktop/smoke.mjs $exe.FullName
+      - name: 설치하고 켜 보기 (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/law desktop/dist/LIVE-AUDIO-WORKSTATION-*.dmg
+          cp -R '/tmp/law/LIVE AUDIO WORKSTATION.app' /Applications/
+          codesign --verify --deep --strict '/Applications/LIVE AUDIO WORKSTATION.app'
+          lipo -archs '/Applications/LIVE AUDIO WORKSTATION.app/Contents/MacOS/LIVE AUDIO WORKSTATION'
+          node desktop/smoke.mjs '/Applications/LIVE AUDIO WORKSTATION.app/Contents/MacOS/LIVE AUDIO WORKSTATION'
       - uses: actions/upload-artifact@v7
         with: { name: '${{ matrix.os }}', path: 'desktop/dist/LIVE-AUDIO-WORKSTATION-*.*', if-no-files-found: error }
   release:
