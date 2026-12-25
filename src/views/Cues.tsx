@@ -1,10 +1,12 @@
-import { ArrowDown, ArrowUp, Copy, Plus, SlidersVertical, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Copy, MonitorPlay, Plus, SlidersVertical, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { beatMs, fmt } from '../domain/calc'
 import { mates, uid } from '../domain/ops'
 import type { Project, Song } from '../domain/types'
+import { setNow, useNow } from '../store/now'
 import { edit, toast, undo } from '../store/store'
 import { Btn, cx, Empty, Field, IconBtn, Num, Sheet, Text } from '../ui/common'
+import { go, link } from '../ui/route'
 import { useInfo } from '../x32/client'
 import { refuse } from '../x32/parts'
 import { applySong } from '../x32/project'
@@ -15,7 +17,7 @@ const put = (id: string, patch: Partial<Song>, key = '') => edit((x) => ({ ...x,
 
 export function Cues({ p }: { p: Project }) {
   const [open, setOpen] = useState<string | null>(null)
-  const [live, setLive] = useState<string | null>(null)
+  const { applied: live, song } = useNow(p.id)
   const { status, bus } = useInfo()
   const con = status === 'on' && bus == null
   const add = () => { const s: Song = { id: uid(), title: '', key: '', bpm: null, lead: '', notes: '', off: [] }; edit((x) => ({ ...x, songs: [...x.songs, s] })); setOpen(s.id) }
@@ -23,16 +25,16 @@ export function Cues({ p }: { p: Project }) {
   const apply = (s: Song | null) => {
     const r = applySong(p, s?.id ?? null)
     if (!r) return refuse()
-    setLive(s?.id ?? null)
+    setNow(p.id, s ? { applied: s.id, song: s.id } : { applied: null })
     toast(s ? `'${s.title || '제목 없음'}' 적용: ${r.off}개 Mute, ${r.on}개 켬` : `껐던 채널 ${r.on}개를 다시 켰습니다.`)
   }
   const cur = p.songs.find((s) => s.id === open)
   return (
     <div className="view"><div className="narrow stack" style={{ maxWidth: 820 }}>
-      <div className="head" style={{ margin: 0 }}><h1>Cue Sheet</h1>{con && live && <Btn onClick={() => apply(null)}>곡 Mute 풀기</Btn>}<Btn kind="pri" onClick={add}><Plus />곡</Btn></div>
+      <div className="head" style={{ margin: 0 }}><h1>Cue Sheet</h1>{con && live && <Btn onClick={() => apply(null)}>곡 Mute 풀기</Btn>}{p.songs.length > 0 && <Btn onClick={() => go(link(p.id, 'show'))}><MonitorPlay />공연 화면</Btn>}<Btn kind="pri" onClick={add}><Plus />곡</Btn></div>
       {!p.songs.length && <Empty title="아직 곡이 없습니다"><p>곡마다 키, BPM, 쓰지 않는 채널을 적어 두면 Delay 시간을 계산하고 X32에서 한 번에 Mute할 수 있습니다.</p></Empty>}
       {p.songs.map((s, i) => (
-        <div key={s.id} className={cx('cue', live === s.id && 'live')}>
+        <div key={s.id} className={cx('cue', (con ? live === s.id : song === s.id) && 'live')}>
           <button type="button" className="cuemain" onClick={() => setOpen(s.id)}>
             <span className="cuen">{i + 1}</span>
             <span className="grow"><b>{s.title || '제목 없음'}</b>

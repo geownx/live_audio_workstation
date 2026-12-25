@@ -77,7 +77,7 @@ export const linDb = (lin: number): number => 20 * Math.log10(Math.max(lin, 1e-6
 
 export const GATE_MODES = ['Expander 2:1', 'Expander 3:1', 'Expander 4:1', 'Gate', 'Ducker']
 export const RATIOS = ['1.1', '1.3', '1.5', '2', '2.5', '3', '4', '5', '7', '10', '20', '100']
-export const EQ_TYPES = ['Low Cut', '로우셸프', 'PEQ', 'VEQ', '하이셸프', 'High Cut']
+export const EQ_TYPES = ['Low Cut', 'Low Shelf', 'PEQ', 'VEQ', 'High Shelf', 'High Cut']
 export const COLORS = ['끔', '빨강', '초록', '노랑', '파랑', '자홍', '하늘', '흰색']
 export const COLOR_HEX = ['#5a5e66', '#ff6b61', '#5fd08a', '#f3cf52', '#5b9dff', '#e883e0', '#62d3e8', '#f0f0ee']
 export const colorHex = (v: Val | undefined) => COLOR_HEX[Number(v ?? 0) % 8]

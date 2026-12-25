@@ -6,14 +6,20 @@ import { Engine, explain, type Info, type Source } from '../audio/engine'
 import type { Frame, Settings } from '../audio/worker'
 import { hzLabel } from '../domain/calc'
 import { Btn, Field, Seg, useMedia } from '../ui/common'
-import { Spectrum, type PlotHandle } from '../ui/Spectrum'
-import { Findings, TargetPick, type Finding } from '../x32/Analyze'
+import { BigPlot } from '../ui/BigPlot'
+import type { PlotHandle } from '../ui/Spectrum'
+import { Findings, TargetPick } from '../x32/Analyze'
+import type { Finding } from '../x32/useRta'
 import { useInfo } from '../x32/client'
 import { MAIN } from '../x32/params'
 
 const db = (v: number | undefined, floor = -100) => (v == null || !(v > floor) ? '-∞' : v.toFixed(1))
 interface Side { lufs: Frame['lufs']; tp: number; clips: number; corr: number | null; finds: Finding[]; wait: number }
 
+export const findsOf = (f: Frame): Finding[] => {
+  const howl = f.howl.map((h): Finding => ({ kind: 'howl', hz: h.hz, over: h.over, q: 7, secs: h.secs, cut: -3 }))
+  return [...howl, ...f.reso.filter((r) => !howl.some((h) => Math.abs(Math.log2(h.hz / r.hz)) < 0.12)).map((r): Finding => ({ kind: 'reso', hz: r.hz, over: r.over, q: r.q, share: r.share, cut: r.cut }))]
+}
 export function Analyzer() {
   const [set, setSet] = useState<Settings>({ fftSize: 8192, win: 'hann', oct: 6, avg: 0.5 })
   const [info, setInfo] = useState<Info | null>(null)
@@ -38,9 +44,7 @@ export function Analyzer() {
     frame: (f) => {
       const l = live.current
       if (l.hold) return
-      const howl = f.howl.map((h): Finding => ({ kind: 'howl', hz: h.hz, over: h.over, q: 7, secs: h.secs, cut: -3 }))
-      const reso = f.reso.filter((r) => !howl.some((h) => Math.abs(Math.log2(h.hz / r.hz)) < 0.12)).map((r): Finding => ({ kind: 'reso', hz: r.hz, over: r.over, q: r.q, share: r.share, cut: r.cut }))
-      const finds = [...howl, ...reso]
+      const finds = findsOf(f)
       plot.current?.draw({ hz: l.hz, db: f.rta, line: f.spec, lineHz: (k) => (k * l.fs) / l.set.fftSize, marks: finds.map((x) => ({ hz: x.hz, kind: x.kind, text: hzLabel(x.hz) })) })
       if (water.current) paintRow(water.current, f.spec, l.fs, l.set.fftSize)
       bars.current?.querySelectorAll<HTMLElement>('.lm').forEach((el, i) => {
@@ -74,14 +78,12 @@ export function Analyzer() {
       <div className="head"><h1>Analyzer</h1>
         {info ? <>
           {eng.audio && <Btn onClick={() => { if (paused) void eng.audio?.play(); else eng.audio?.pause(); setPaused(!paused) }}>{paused ? <Play /> : <Pause />}{paused ? '이어서 재생' : '일시 정지'}</Btn>}
-          <Btn aria-pressed={hold} onClick={() => setHold(!hold)}>{hold ? '다시 보기' : '화면 멈춤'}</Btn>
           <Btn onClick={() => { eng.reset(); setSide(null); live.current.shown = 0 }}><RotateCcw />측정 초기화</Btn>
           <Btn kind="pri" onClick={() => { void eng.stop(); setInfo(null) }}><Square />끄기</Btn>
         </> : <>
           <input ref={file} type="file" accept="audio/*,video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void start({ kind: 'file', file: f }); e.target.value = '' }} />
           <select aria-label="Test 신호" style={{ width: 'auto' }} value="" disabled={busy} onChange={(e) => void start({ kind: 'test', wave: e.target.value as 'sine' })}><option value="" disabled>Test 신호</option><option value="pink">Pink Noise</option><option value="sine">1kHz Sine</option></select>
           <Btn disabled={busy} onClick={() => file.current!.click()}>파일 분석</Btn>
-          <Btn kind="pri" disabled={busy || !can} onClick={() => void start(micSrc())}><Mic />{busy ? '켜는 중…' : '마이크 시작'}</Btn>
         </>}
       </div>
       {!can && <p className="warn small">이 주소에서는 브라우저가 마이크를 막습니다. https 주소나 PC 앱에서 열어 주세요. 파일 분석은 쓸 수 있습니다.</p>}
@@ -89,7 +91,7 @@ export function Analyzer() {
       {info?.processing.length ? <p className="warn small">기기가 {josa(info.processing.join(', '), '을/를')} 켜 둬서 측정값이 달라질 수 있습니다.</p> : null}
       <div className="an">
         <div className="stack">
-          <Spectrum ref={plot} label="RTA와 Spectrum. 공진과 Feedback 자리를 표시합니다." height={phone ? 240 : 340} />
+          <BigPlot plot={plot} label="RTA와 Spectrum. 공진과 Feedback 자리를 표시합니다." height={phone ? 240 : 340} hold={hold} onHold={setHold} empty={!info && (!can ? <span className="small">이 주소에서는 마이크를 쓸 수 없습니다.</span> : <Btn kind="pri" disabled={busy} onClick={() => void start(micSrc())}><Mic />{busy ? '켜는 중…' : '마이크 시작'}</Btn>)} />
           <div className="plot"><canvas ref={water} className="water" role="img" aria-label="Spectrogram. 위쪽이 최근 소리입니다." /></div>
           <div className="row">
             <Seg label="RTA 간격" value={set.oct} onValue={(oct) => change({ oct })} options={[[1, '1/1'], [3, '1/3'], [6, '1/6'], [12, '1/12']]} />
@@ -97,7 +99,7 @@ export function Analyzer() {
             <select aria-label="FFT 크기" style={{ width: 'auto' }} value={set.fftSize} onChange={(e) => change({ fftSize: Number(e.target.value) })}>{[4096, 8192, 16384, 32768].map((n) => <option key={n} value={n}>FFT {n}</option>)}</select>
             <select aria-label="Window" style={{ width: 'auto' }} value={set.win} onChange={(e) => change({ win: e.target.value as WindowName })}>{Object.entries(WINDOWS).filter(([k]) => k !== 'rect').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           </div>
-          <small>막대는 RTA, 선은 Spectrum입니다. {info ? `${info.label} · ${info.fs / 1000}kHz` : '마이크를 켜거나 파일을 고르면 시작합니다.'}</small>
+          <small>막대는 RTA, 선은 Spectrum입니다. {info ? `${info.label} · ${info.fs / 1000}kHz` : '마이크를 켜거나 파일을 고르면 시작합니다.'} 휴대폰을 가로로 돌리면 RTA만 크게 보입니다.</small>
         </div>
         <div className="stack">
           <div className="meters">

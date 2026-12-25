@@ -1,4 +1,4 @@
-import { Activity, AudioLines, Cable, Calculator, ClipboardCheck, CloudOff, Ellipsis, FileText, FolderOpen, LayoutGrid, ListChecks, ListMusic, Moon, Music, Package, Redo2, Server, SlidersVertical, Speaker, Sun, Undo2, UserRound, Workflow, type LucideIcon } from 'lucide-react'
+import { Activity, AudioLines, Cable, Calculator, ClipboardCheck, CloudOff, Ellipsis, FileText, FolderOpen, LayoutGrid, ListChecks, ListMusic, MonitorPlay, Moon, Music, Package, Redo2, Server, SlidersVertical, Speaker, Sun, Undo2, UserRound, Workflow, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { checkProject } from './domain/checks'
 import { findConsole } from './domain/consoles'
@@ -21,6 +21,7 @@ import { Outputs } from './views/Outputs'
 import { Patch } from './views/Patch'
 import { Review } from './views/Review'
 import { Share } from './views/Share'
+import { Show } from './views/Show'
 import { StageView } from './views/StageView'
 import { useInfo } from './x32/client'
 import { Console } from './x32/Console'
@@ -30,12 +31,12 @@ type Item = [key: string, name: string, icon: LucideIcon]
 const DESIGN: [string, Item[]][] = [
   ['설계', [['stage', '배치도', LayoutGrid], ['inputs', '입력', ListMusic], ['outputs', '출력', Speaker], ['patch', 'Patch', Cable]]],
   ['확인', [['flow', '흐름도', Workflow], ['review', '점검', ClipboardCheck]]],
-  ['현장', [['x32', 'X32 Mixer', SlidersVertical], ['check', 'Line Check', ListChecks], ['cues', 'Cue Sheet', Music], ['analyzer', 'Analyzer', Activity], ['calc', '계산기', Calculator]]],
+  ['현장', [['show', '공연 화면', MonitorPlay], ['x32', 'X32 Mixer', SlidersVertical], ['check', 'Line Check', ListChecks], ['cues', 'Cue Sheet', Music], ['analyzer', 'Analyzer', Activity], ['calc', '계산기', Calculator]]],
   ['자료', [['gear', '장비', Package], ['consoles', '콘솔', Server], ['docs', '문서', FileText]]],
 ]
-const FREE: [string, Item[]][] = [['', [['home', '프로젝트', FolderOpen]]], ['현장', [['x32', 'X32 Mixer', SlidersVertical], ['analyzer', 'Analyzer', Activity], ['calc', '계산기', Calculator]]], ['자료', [['gear', '장비', Package], ['consoles', '콘솔', Server]]]]
-const TABS = ['stage', 'inputs', 'x32', 'check']
-const FREE_TABS = ['home', 'x32', 'analyzer', 'calc']
+const FREE: [string, Item[]][] = [['', [['home', '프로젝트', FolderOpen]]], ['현장', [['show', '공연 화면', MonitorPlay], ['x32', 'X32 Mixer', SlidersVertical], ['analyzer', 'Analyzer', Activity], ['calc', '계산기', Calculator]]], ['자료', [['gear', '장비', Package], ['consoles', '콘솔', Server]]]]
+const TABS = ['stage', 'inputs', 'x32', 'show']
+const FREE_TABS = ['home', 'x32', 'show', 'analyzer']
 
 export function App() {
   const r = useRoute()
@@ -89,6 +90,8 @@ export function App() {
   }
   // 연주자 초대로 들어온 사람에게는 자기 Monitor만 보여준다
   if (bus != null && at === 'x32') return <AskHost><div className="solo-page"><Console p={null} /></div><Toast t={toast} /></AskHost>
+  // 공연 화면에는 메뉴를 두지 않는다. SuperRack 비상 버튼만 그대로 맨 위에 나온다
+  if (at === 'show' && !missing) return <AskHost><div className="showpage"><RackBar /><Show key={p?.id} p={p} /></div><Toast t={toast} /></AskHost>
   const flat = groups.flatMap(([, l]) => l)
   const tab = (k: string) => { const [, n, I] = flat.find((x) => x[0] === k)!; return <a key={k} href={href(k)} aria-current={at === k ? 'page' : undefined}><I />{n.replace('X32 ', '')}</a> }
   const tabs = p ? TABS : FREE_TABS

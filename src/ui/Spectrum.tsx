@@ -8,7 +8,7 @@ export const NAMES = { reso: '공진', howl: 'Feedback' } as const
 const LO = 20, HI = 20000, TOP = 0
 
 /** RTA 막대 위에 공진(◆)과 Feedback(▲) 자리를 겹쳐 그린다. 매 프레임 그리므로 React 상태를 쓰지 않는다. */
-export function Spectrum({ ref, floor = -90, label, height = 300 }: { ref: Ref<PlotHandle>; floor?: number; label: string; height?: number }) {
+export function Spectrum({ ref, floor = -90, label, height = 300 }: { ref: Ref<PlotHandle>; floor?: number; label: string; height?: number | string }) {
   const cv = useRef<HTMLCanvasElement>(null)
   const last = useRef<PlotData | null>(null)
   const at = useRef<number | null>(null)
@@ -22,10 +22,12 @@ export function Spectrum({ ref, floor = -90, label, height = 300 }: { ref: Ref<P
     g.setTransform(r, 0, 0, r, 0, 0)
     g.clearRect(0, 0, w, h)
     const css = getComputedStyle(c), col = (n: string) => css.getPropertyValue(n).trim()
-    const L = 34, B = 22, T = 40
+    // 화면 가득 볼 때는 멀리서도 읽히게 글자를 키운다(styles.css의 --plot-font, --mark-font)
+    const fz = parseFloat(col('--plot-font')) || 12, mz = parseFloat(col('--mark-font')) || 12
+    const L = fz * 2.9, B = fz + 10, T = mz * 2 + 16
     const x = (hz: number) => L + (Math.log(hz / LO) / Math.log(HI / LO)) * (w - L - 8)
     const y = (d: number) => T + ((TOP - Math.max(floor, Math.min(TOP, d))) / (TOP - floor)) * (h - T - B)
-    g.font = `12px ${css.fontFamily}`
+    g.font = `${fz}px ${css.fontFamily}`
     g.lineWidth = 1
     g.strokeStyle = col('--line'); g.fillStyle = col('--dim')
     g.textAlign = 'right'; g.textBaseline = 'middle'
@@ -50,6 +52,7 @@ export function Spectrum({ ref, floor = -90, label, height = 300 }: { ref: Ref<P
     }
     // 표시는 왼쪽부터, 글자가 겹치면 아래 줄로 내린다
     const ends = [-99, -99]
+    g.font = `${mz > 12 ? '700 ' : ''}${mz}px ${css.fontFamily}`
     for (const m of [...d.marks].sort((p, q) => p.hz - q.hz)) {
       const X = x(m.hz), c2 = col(m.kind === 'howl' ? '--err' : '--warn')
       g.strokeStyle = c2; g.lineWidth = 2; g.setLineDash(m.kind === 'reso' ? [4, 3] : [])
@@ -57,11 +60,12 @@ export function Spectrum({ ref, floor = -90, label, height = 300 }: { ref: Ref<P
       const t = `${m.kind === 'howl' ? '▲' : '◆'} ${m.text}`, half = g.measureText(t).width / 2
       const row = X - half > ends[0] + 6 ? 0 : X - half > ends[1] + 6 ? 1 : -1
       if (row < 0) continue
-      const tx = Math.min(w - half - 4, Math.max(half + 2, X))
+      const tx = Math.min(w - half - 4 - (parseFloat(col('--plot-right')) || 0), Math.max(half + 2, X)) // 오른쪽 위 버튼을 피한다
       ends[row] = tx + half
-      g.fillStyle = col('--ink'); g.fillText(t, tx, 14 + row * 17)
-      g.fillStyle = c2; g.fillText(m.kind === 'howl' ? '▲' : '◆', tx - half + g.measureText('◆').width / 2, 14 + row * 17)
+      g.fillStyle = col('--ink'); g.fillText(t, tx, mz + 2 + row * (mz + 5))
+      g.fillStyle = c2; g.fillText(m.kind === 'howl' ? '▲' : '◆', tx - half + g.measureText('◆').width / 2, mz + 2 + row * (mz + 5))
     }
+    g.font = `${fz}px ${css.fontFamily}`
     if (at.current != null && at.current > L) {
       const f = LO * (HI / LO) ** ((at.current - L) / (w - L - 8))
       let k = 0
@@ -69,8 +73,8 @@ export function Spectrum({ ref, floor = -90, label, height = 300 }: { ref: Ref<P
       const t = `${hzLabel(d.hz[k])} ${noteName(d.hz[k])}  ${d.db[k].toFixed(1)}dB`, tw = g.measureText(t).width + 16
       g.strokeStyle = col('--ink'); g.lineWidth = 1; g.beginPath(); g.moveTo(x(d.hz[k]), T); g.lineTo(x(d.hz[k]), h - B); g.stroke()
       const bx = Math.min(w - tw - 4, Math.max(L, x(d.hz[k]) + 8))
-      g.fillStyle = col('--ink'); g.beginPath(); g.roundRect(bx, T + 6, tw, 24, 6); g.fill()
-      g.fillStyle = col('--bg'); g.textAlign = 'left'; g.fillText(t, bx + 8, T + 22)
+      g.fillStyle = col('--ink'); g.beginPath(); g.roundRect(bx, T + 6, tw, fz + 12, 6); g.fill()
+      g.fillStyle = col('--bg'); g.textAlign = 'left'; g.fillText(t, bx + 8, T + fz + 10)
     }
   }
   useImperativeHandle(ref, () => ({ draw(d) { last.current = d; paint() } }))

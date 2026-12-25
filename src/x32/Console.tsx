@@ -10,33 +10,21 @@ import { Analyze } from './Analyze'
 import { useInfo, useNum, x32, type Found } from './client'
 import { openBridge, sim, startDemo } from './link'
 import { Mixer, Monitor } from './Mixer'
+import { togglePanic, usePanic } from './panic'
 import { refuse } from './parts'
-import { A, AREAS, BUSES, MAIN, type Area } from './params'
+import { A, AREAS, BUSES, type Area } from './params'
 import { mixAddrs, PARTS, pull, push, pushPlan, ROUTE, type BoxMap, type Part } from './project'
 import { RackView } from './Rack'
 import { compare, dropSnap, listSnaps, takeSnap, type Diff, type Snap } from './snap'
 
 type Tab = 'mix' | 'mon' | 'rta' | 'rack' | 'snap' | 'proj' | 'net'
-/** Mute All: Main·Center·Bus를 한꺼번에 끄고, 다시 누르면 원래 켜져 있던 것만 켠다. */
-let panicked: string[] = []
-const OUTS = [A.on(MAIN), '/main/m/mix/on', ...BUSES.map(A.on)]
 export function Console({ p }: { p: Project | null }) {
   const i = useInfo()
   const [tab, setTab] = useState<Tab>('mix')
-  const [dead, setDead] = useState(false)
+  const dead = usePanic()
   useEffect(() => { if (i.bridge === 'wait') void openBridge(inviteCode(location.hash) ?? undefined) }, [i.bridge])
-  useEffect(() => { if (i.status === 'off') { panicked = []; setDead(false) } }, [i.status])
-  const main = useNum(A.on(MAIN), 1)
-  useEffect(() => { if (main && dead) { setDead(false); panicked = [] } }, [main]) // eslint-disable-line
   if (i.status === 'off' || i.status === 'connecting') return <Connect />
   if (i.bus != null) return <div className="x32"><Bar /><Monitor p={p} /></div>
-  const panic = async () => {
-    if (!x32.canWrite) return refuse()
-    if (dead) { const l = panicked; panicked = []; setDead(false); await x32.send('소리 다시 켜기', l.map((a) => [a, 1])); return }
-    panicked = OUTS.filter((a) => x32.num(a) === 1)
-    setDead(true)
-    x32.set('Mute All', panicked.map((a) => [a, 0]))
-  }
   const undo = async () => { const r = await x32.undo(); if (r) toast(`되돌림: ${r.label}${r.skipped ? ` (그 사이 다른 곳에서 바꾼 ${r.skipped}개는 그대로 뒀습니다)` : ''}`) }
   return (
     <div className="x32">
@@ -44,7 +32,7 @@ export function Console({ p }: { p: Project | null }) {
         <button type="button" className={`chip lock ${i.locked ? 'warn' : ''}`} aria-pressed={!i.locked} onClick={() => x32.patch({ locked: !i.locked })}>{i.locked ? <Lock /> : <LockOpen />}{i.locked ? '잠김: 눌러서 조작' : '조작 중'}</button>
         <Btn disabled={!i.undo || i.locked} aria-label="되돌리기" title={i.undo ? `되돌리기: ${i.undo}` : undefined} onClick={() => void undo()}><Undo2 /><span className="lbl">되돌리기</span></Btn>
         <Btn disabled={i.locked} onClick={() => x32.action('/-action/clearsolo', 1)}>Clear Solo</Btn>
-        <Btn kind={dead ? 'pri' : 'danger'} disabled={i.locked} onClick={() => void panic()}><VolumeX />{dead ? 'Mute 풀기' : 'Mute All'}</Btn>
+        <Btn kind={dead ? 'pri' : 'danger'} disabled={i.locked} onClick={() => void togglePanic()}><VolumeX />{dead ? 'Mute 풀기' : 'Mute All'}</Btn>
       </Bar>
       <div className="xtabs"><Seg label="X32 화면" value={tab} onValue={setTab} options={[['mix', 'Mixer'], ['mon', 'Monitor'], ['rta', 'RTA·공진'], ['rack', 'SuperRack'], ['snap', 'Snapshot'], ['proj', '프로젝트'], ['net', '연결']]} /></div>
       {tab === 'mix' ? <Mixer p={p} /> : tab === 'mon' ? <Monitor p={p} /> : tab === 'rta' ? <Analyze /> : tab === 'rack' ? <RackView /> : tab === 'snap' ? <Snaps /> : tab === 'proj' ? <Sync p={p} /> : <Net />}
