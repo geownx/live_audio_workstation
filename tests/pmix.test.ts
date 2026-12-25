@@ -8,7 +8,7 @@ import { fromTemplate } from '../src/domain/templates'
 import type { Project } from '../src/domain/types'
 import { tables } from '../src/export/tables'
 import { x32 } from '../src/x32/client'
-import { A, BUSES, CHS } from '../src/x32/params'
+import { A, AREAS, areaOf, BUSES, CHS, everything } from '../src/x32/params'
 import { mixAddrs, p16Addrs, p16Name, p16Source, pull, push, pushPlan } from '../src/x32/project'
 import { startDemoFor } from './rackhelp'
 
@@ -80,4 +80,7 @@ it('X32로 보내기: 다른 것만, 확인된 번호로, 콘솔에 들어간 �
   p.pm.slots.forEach((k, i) => { if (k) expect(con.vals.get(A.p16(i + 1, 'src'))).toBe(p16Source(p, k)) })
   expect(pull({ ...p, pm: { ...p.pm, slots: [] } }, {}).project.pm.slots.slice(0, p.pm.slots.length)).toEqual(p.pm.slots)
   expect([0, 1, 4, 20, 26, 57, 60].map(p16Name)).toEqual(['끔', 'Main L', 'Bus 1', 'Matrix 1', 'CH 01', 'CH 32', '다른 신호 (60번)'])
+})
+it('Snapshot에 P16 출력이 들어가고 따로 고를 수 있다', () => {
+  const l = everything([]).filter((a) => a.startsWith('/outputs/')); expect(l).toHaveLength(32); expect(l.every((a) => areaOf(a) === 'P16')).toBe(true); expect(AREAS).toContain('P16')
 })

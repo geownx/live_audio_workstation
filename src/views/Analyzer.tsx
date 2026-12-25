@@ -1,11 +1,12 @@
 import { josa } from '../domain/josa'
-import { Mic, Pause, Play, RotateCcw, Square } from 'lucide-react'
+import { Download, Mic, Pause, Play, RotateCcw, Square } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { bands, WINDOWS, type WindowName } from '../audio/dsp'
 import { Engine, explain, type Info, type Source } from '../audio/engine'
 import type { Frame, Settings } from '../audio/worker'
 import { hzLabel } from '../domain/calc'
-import { Btn, Field, Seg, useMedia } from '../ui/common'
+import { toCsv, type Cell } from '../export/tables'
+import { Btn, download, Field, Seg, useMedia } from '../ui/common'
 import { BigPlot } from '../ui/BigPlot'
 import type { PlotHandle } from '../ui/Spectrum'
 import { Findings, TargetPick } from '../x32/Analyze'
@@ -36,7 +37,7 @@ export function Analyzer() {
   const plot = useRef<PlotHandle>(null), water = useRef<HTMLCanvasElement>(null), file = useRef<HTMLInputElement>(null)
   const bars = useRef<HTMLDivElement>(null)
   const phone = useMedia('(max-width: 719px)')
-  const live = useRef({ set, fs: 48000, hold, hz: [] as number[], shown: 0 })
+  const live = useRef({ set, fs: 48000, hold, hz: [] as number[], shown: 0, last: null as Frame | null })
   live.current.set = set
   live.current.hold = hold
   const [eng] = useState(() => new Engine({
@@ -44,6 +45,7 @@ export function Analyzer() {
     frame: (f) => {
       const l = live.current
       if (l.hold) return
+      l.last = f
       const finds = findsOf(f)
       plot.current?.draw({ hz: l.hz, db: f.rta, line: f.spec, lineHz: (k) => (k * l.fs) / l.set.fftSize, marks: finds.map((x) => ({ hz: x.hz, kind: x.kind, text: hzLabel(x.hz) })) })
       if (water.current) paintRow(water.current, f.spec, l.fs, l.set.fftSize)
@@ -61,7 +63,7 @@ export function Analyzer() {
   const axis = (s: Settings, fs: number) => { live.current.hz = bands(s.oct, fs).map((b) => b.fc); live.current.fs = fs }
   const change = (p: Partial<Settings>) => { const s = { ...set, ...p }; setSet(s); live.current.set = s; axis(s, live.current.fs); eng.settings(s) }
   const start = async (src: Source) => {
-    setMsg(''); setBusy(true); setHold(false); setPaused(false); setSide(null); setInfo(null); live.current.shown = 0
+    setMsg(''); setBusy(true); setHold(false); setPaused(false); setSide(null); setInfo(null); live.current.shown = 0; live.current.last = null
     try {
       axis(set, live.current.fs)
       const i = await eng.start(src, set)
@@ -71,6 +73,21 @@ export function Analyzer() {
     } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) setMsg(explain(e)) }
     setBusy(false)
   }
+  /** 지금 화면의 측정값을 조건과 함께 CSV로 저장한다. 소리는 담지 않는다. */
+  const save = () => {
+    const { last: f, hz } = live.current
+    if (!f || !info) return
+    const at = new Date(), n = (v: number | undefined, floor = -100): Cell => (v == null || !(v > floor) ? '무음' : Number(v.toFixed(1)))
+    const rows: Cell[][] = [
+      ['측정 시각', at.toLocaleString('ko-KR'), ''], ['입력', info.label, ''], ['Sample Rate', info.fs, 'Hz'], ['FFT', set.fftSize, WINDOWS[set.win]], ['RTA 간격', `1/${set.oct}`, 'octave'], ['평균 시간', set.avg, '초'],
+      ...(info.processing.length ? [['기기가 켜 둔 처리', info.processing.join(', '), '측정값이 달라질 수 있음']] : []),
+      ...f.peak.map((v, i): Cell[] => [`Peak ${info.channels === 1 ? 'M' : 'LR'[i]}`, n(v), 'dBFS']), ...f.rms.map((v, i): Cell[] => [`RMS ${info.channels === 1 ? 'M' : 'LR'[i]}`, n(v), 'dBFS']),
+      ['LUFS 지금', n(f.lufs.m, -70), 'LUFS'], ['LUFS 3초', n(f.lufs.s, -70), 'LUFS'], ['LUFS 전체', n(f.lufs.i, -70), 'LUFS'], ['True Peak', n(f.tp), 'dBTP'], ['Clip', f.clips, '번'], ['Correlation', f.corr == null ? '-' : Number(f.corr.toFixed(2)), ''],
+      ...findsOf(f).map((x): Cell[] => [x.kind === 'howl' ? 'Feedback 의심' : '공진 의심', hzLabel(x.hz), `주변보다 ${x.over.toFixed(1)}dB 큼`]),
+      ...hz.map((h, k): Cell[] => [`RTA ${hzLabel(h)}`, n(f.rta[k]), 'dBFS']),
+    ]
+    download(`측정 ${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')} ${String(at.getHours()).padStart(2, '0')}${String(at.getMinutes()).padStart(2, '0')}.csv`, toCsv({ cols: ['항목', '값', '단위·참고'], rows }), 'text/csv;charset=utf-8')
+  }
   const can = !!navigator.mediaDevices?.getUserMedia
   const micSrc = (id = mic): Source => ({ kind: 'mic', deviceId: id || undefined })
   return (
@@ -79,6 +96,7 @@ export function Analyzer() {
         {info ? <>
           {eng.audio && <Btn onClick={() => { if (paused) void eng.audio?.play(); else eng.audio?.pause(); setPaused(!paused) }}>{paused ? <Play /> : <Pause />}{paused ? '이어서 재생' : '일시 정지'}</Btn>}
           <Btn onClick={() => { eng.reset(); setSide(null); live.current.shown = 0 }}><RotateCcw />측정 초기화</Btn>
+          <Btn disabled={!side} onClick={save}><Download />결과 저장</Btn>
           <Btn kind="pri" onClick={() => { void eng.stop(); setInfo(null) }}><Square />끄기</Btn>
         </> : <>
           <input ref={file} type="file" accept="audio/*,video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void start({ kind: 'file', file: f }); e.target.value = '' }} />

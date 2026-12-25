@@ -143,14 +143,14 @@ function Snaps() {
       <form className="row nowrap" onSubmit={(e) => { e.preventDefault(); void take() }}><Text aria-label="Snapshot 이름" placeholder="이름 (비우면 날짜)" value={name} onValue={setName} /><Btn kind="pri" type="submit" disabled={busy}>{busy && load ? `${Math.round((load.done / load.total) * 100)}%` : '저장'}</Btn></form>
       {list?.map((s) => <div key={s.id} className="snap"><div className="grow"><b>{s.name}</b><br /><small>{new Date(s.at).toLocaleString('ko-KR')} · {s.from} · 값 {Object.keys(s.vals).length}개</small></div><Btn disabled={busy} onClick={() => void see(s)}>비교</Btn><Btn kind="ghost" onClick={() => { void dropSnap(s.id).then(refresh); toast(`${josa(`'${s.name}'`, '을/를')} 지웠습니다.`) }}>삭제</Btn></div>)}
       {list && !list.length && <Empty title="저장한 Snapshot이 없습니다"><p>리허설이 끝났을 때 하나 저장해 두면 좋습니다.</p></Empty>}
-      <small>Effect 종류, 출력 Routing, 화면 설정은 들어 있지 않습니다. 콘솔 자체의 Scene 저장도 함께 하세요.</small>
+      <small>P16 출력은 들어 있고, Effect 종류, 다른 출력 Routing, 화면 설정은 들어 있지 않습니다. 콘솔 자체의 Scene 저장도 함께 하세요.</small>
       {diff && <DiffSheet {...diff} locked={locked} onClose={() => setDiff(null)} />}
     </div></div>
   )
 }
 function DiffSheet({ s, d, locked, onClose }: { s: Snap; d: Diff[]; locked: boolean; onClose: () => void }) {
   const has = AREAS.filter((a) => d.some((x) => x.areas[a]))
-  const [areas, setAreas] = useState<Set<Area>>(new Set(has.filter((a) => a !== '입력 Gain·48V')))
+  const [areas, setAreas] = useState<Set<Area>>(new Set(has.filter((a) => a !== '입력 Gain·48V' && a !== 'P16')))
   const [off, setOff] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const list = d.filter((x) => !off.has(x.key)).flatMap((x) => [...areas].flatMap((a) => x.areas[a] ?? []))

@@ -95,9 +95,10 @@ export function typeOf(addr: string): 's' | 'f' | 'i' {
 export const isLevel = (addr: string) => /\/(fader|level|mlevel)$/.test(addr)
 
 // ---------- 주소 묶음 ----------
-export type Area = '이름·색' | 'Fader·Mute' | 'EQ' | 'Gate·Comp' | 'Monitor Send' | '입력 Gain·48V' | 'DCA·Mute 그룹'
-export const AREAS: Area[] = ['Fader·Mute', 'EQ', 'Gate·Comp', 'Monitor Send', 'DCA·Mute 그룹', '이름·색', '입력 Gain·48V']
+export type Area = '이름·색' | 'Fader·Mute' | 'EQ' | 'Gate·Comp' | 'Monitor Send' | '입력 Gain·48V' | 'DCA·Mute 그룹' | 'P16'
+export const AREAS: Area[] = ['Fader·Mute', 'EQ', 'Gate·Comp', 'Monitor Send', 'DCA·Mute 그룹', '이름·색', '입력 Gain·48V', 'P16']
 export function areaOf(addr: string): Area {
+  if (addr.startsWith('/outputs/p16/')) return 'P16'
   if (/\/config\/|\/config$|link\//.test(addr) && !addr.startsWith('/config/mute')) return '이름·색'
   if (addr.includes('/headamp/') || addr.includes('/preamp/') || addr.includes('/delay/')) return '입력 Gain·48V'
   if (addr.includes('/eq/')) return 'EQ'
@@ -125,10 +126,11 @@ export const globals = (): string[] => [
 ]
 /** 채널 하나를 자세히 볼 때 */
 export const details = (s: Strip): string[] => [...preAddrs(s), ...gateAddrs(s), ...dynAddrs(s), ...eqAddrs(s), ...sendAddrs(s), ...(s.kind === 'ch' ? [`${s.key}/delay/on`, `${s.key}/delay/time`] : [])]
-/** Snapshot에 담는 전체 값. Effect·Routing·화면 설정은 넣지 않는다. */
+/** Snapshot에 담는 전체 값. Effect·Routing(P16 출력은 빼고)·화면 설정은 넣지 않는다. */
 export const everything = (ha: number[]): string[] => [
   ...STRIPS.flatMap((s) => [...basics(s).filter((a) => !a.startsWith('/-stat') && !a.endsWith('/config/source')), ...details(s)]),
   ...globals().filter((a) => !a.startsWith('/-ha') && !a.startsWith('/config/routing')), ...[...new Set(ha)].flatMap((h) => [A.gain(h), A.phantom(h)]),
+  ...span(16).flatMap((n) => [A.p16(n, 'src'), A.p16(n, 'pos')]),
 ]
 
 // ---------- 입력 Routing ----------

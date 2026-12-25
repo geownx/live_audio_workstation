@@ -187,7 +187,7 @@ button.chip:not([aria-pressed='true'], .on):hover { background: var(--line); }
 .flow { overflow: auto; margin: 0 -22px; padding: 0 22px 20px; }
 .flow svg { display: block; }
 .flow .node { cursor: pointer; }
-.flow .node rect { fill: var(--panel); }
+.flowart .node rect { fill: var(--panel); }
 .flow .node:hover rect, .flow .node:focus-visible rect { fill: var(--raise); }
 .flow .node { outline: 0; }
 .flow .faded { opacity: 0.16; }
@@ -256,6 +256,7 @@ button.chip:not([aria-pressed='true'], .on):hover { background: var(--line); }
   #print { display: block; }
   #print .paper { padding: 0; display: block; border-radius: 0; }
   #print .paper section + section { break-before: page; }
+  #print .flowart { max-height: 245mm; margin: 0 auto; }
   #print * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 

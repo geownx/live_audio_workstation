@@ -7,8 +7,8 @@
 | 설계 | 시작 구성(라이브 클럽, 콘서트, 뮤지컬·연극, 어쿠스틱, 강연·행사, 예배), 무대 배치도, 입력·출력 리스트, Patch, Stagebox |
 | 확인 | 신호 흐름도, 오류 점검(포트 겹침, 48V, 짝 안 맞는 Stereo 등), 지난번과 비교 |
 | 공연 | **공연 화면**: 지금 순서·다음 순서, 예상 종료 시각, Main과 고른 채널, Mute All, Feedback·Clip 경고, RTA만 크게. 휴대폰을 가로로 돌리면 RTA만 화면에 가득 나옵니다 |
-| 현장 | X32 Mixer, 연주자 Monitor, SuperRack 전환과 비상 버튼, RTA·공진 분석, Snapshot, Line Check, Cue Sheet, 계산기 |
-| 문서 | 인쇄·PDF, 엑셀, CSV, 배치도 PNG·SVG, 채널 라벨, 짐 싸기 목록 |
+| 현장 | X32 Mixer, 연주자 Monitor, SuperRack 전환과 비상 버튼, RTA·공진 분석과 측정값 저장, Snapshot(P16 포함), Line Check, Cue Sheet, 계산기 |
+| 문서 | 인쇄·PDF, 엑셀, CSV, 배치도·흐름도 PNG·SVG, 콘솔 사양표, 채널 라벨, 짐 싸기 목록 |
 
 ## X32 연결
 
@@ -49,7 +49,7 @@
 
 `main`에 올리면 `.github/workflows/pages.yml`이 테스트하고 배포합니다. 저장소 `Settings > Pages > Source`를 **GitHub Actions**로 한 번 바꿔야 합니다.
 
-PC 앱은 버전 태그를 올리면 만들어집니다: `git tag v1.1.0 && git push origin v1.1.0`. GitHub의 Windows·Mac 컴퓨터에서 설치하고 켜 본 뒤, 통과해야만 공개됩니다. 끝나면 웹사이트에 받기 버튼이 생깁니다.
+PC 앱은 저장소의 `Actions > PC 앱 > Run workflow`에서 **공개**를 켜고 실행하면 만들어집니다. GitHub의 Windows·Mac 컴퓨터에서 설치하고 켜 본 뒤, 통과해야만 공개됩니다. 끝나면 웹사이트에 받기 버튼이 생깁니다. 다음 버전을 낼 때는 `desktop/package.json`의 `version`을 먼저 올립니다.
 
 ## 로그인 켜기 (Firebase, 무료 Spark 요금제)
 
@@ -95,9 +95,9 @@ npx firebase-tools emulators:exec --project demo-law --only auth,firestore "npx 
 ## 시험한 것과 남은 문제
 
 통과한 것
-- 자동 테스트 109개, Firestore 보안 규칙 4개
+- 자동 테스트 111개, Firestore 보안 규칙 4개
 - 두 기기로 가입, 동기화, 오프라인 수정, 공유, 계정 삭제(Firebase 에뮬레이터)
-- 휴대폰·아이패드·컴퓨터 크기에서 화면 14개와 공연 화면(휴대폰 가로 포함)
+- 휴대폰·아이패드·컴퓨터 크기에서 화면 15개와 공연 화면(휴대폰 가로 포함)
 - PC 앱과 가상 X32를 UDP로 연결해 Mute, 연주자 초대, SuperRack 비상 전환
 
 아직 확인하지 못한 것

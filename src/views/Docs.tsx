@@ -1,24 +1,28 @@
 import { FileSpreadsheet, Image, Printer } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { findConsole } from '../domain/consoles'
+import { buildFlow } from '../domain/flow'
 import { chName, pad } from '../domain/ops'
 import type { Project } from '../domain/types'
 import { pngFrom, svgText } from '../export/svg'
 import { tables, toCsv, type Table } from '../export/tables'
 import { toXlsx } from '../export/xlsx'
-import { edit, toast } from '../store/store'
+import { edit, toast, useStore } from '../store/store'
 import { Btn, download, Empty, Seg } from '../ui/common'
 import { StagePicture } from '../ui/symbols'
+import { FlowArt } from './Flow'
 
 export function Paper({ p, show, list }: { p: Project; show: Set<string>; list: Table[] }) {
+  const flow = useMemo(() => buildFlow(p), [p])
   return (
-    <div className="paper">
+    <div className="paper" tabIndex={0} role="region" aria-label="문서 미리보기">
       <header>
         <h1>{p.name}</h1>
         <div>{[p.date, p.venue].filter(Boolean).join(' · ')}</div>
         {p.memo && <p style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0' }}>{p.memo}</p>}
       </header>
-      {show.has('stage') && <section><h2>무대 배치도</h2><StagePicture p={p} /></section>}
+      {show.has('stage') && <section data-k="stage"><h2>무대 배치도</h2><StagePicture p={p} /></section>}
       {list.filter((t) => show.has(t.key)).map((t) => (
         <section key={t.key}>
           <h2>{t.title}</h2>
@@ -28,6 +32,7 @@ export function Paper({ p, show, list }: { p: Project; show: Set<string>; list: 
           </table>
         </section>
       ))}
+      {show.has('flow') && flow.nodes.length > 0 && <section data-k="flow"><h2>신호 흐름도</h2><FlowArt f={flow} /></section>}
       {show.has('labels') && p.channels.length > 0 && (
         <section><h2>채널 라벨</h2><div className="labels">{p.channels.map((c, i) => <div key={c.id} data-g={c.group}><span>{pad(i + 1)}</span><span>{chName(c)}</span></div>)}</div></section>
       )}
@@ -36,22 +41,24 @@ export function Paper({ p, show, list }: { p: Project; show: Set<string>; list: 
 }
 
 export function Docs({ p }: { p: Project }) {
-  const list = useMemo(() => tables(p), [p])
+  const lib = useStore((s) => s.lib)
+  const list = useMemo(() => tables(p, findConsole(lib, p.consoleId)), [p, lib])
   const [tab, setTab] = useState<'doc' | 'pack'>('doc')
   const [off, setOff] = useState<Set<string>>(new Set(['labels']))
   const box = useRef<HTMLDivElement>(null)
   const parts: [string, string][] = list.map((t) => [t.key, t.title])
   if (p.items.length) parts.unshift(['stage', '배치도'])
+  if (p.channels.length || p.outputs.length) parts.push(['flow', '신호 흐름도'])
   if (p.channels.length) parts.push(['labels', '채널 라벨'])
   const show = new Set(parts.map(([k]) => k).filter((k) => !off.has(k)))
   const out = list.filter((t) => show.has(t.key))
   const name = `${p.name} ${p.date}`.trim()
   const flip = (k: string) => { const n = new Set(off); if (n.has(k)) n.delete(k); else n.add(k); setOff(n) }
-  const pic = async (kind: 'svg' | 'png') => {
-    const el = box.current?.querySelector<SVGSVGElement>('.paper section svg')
+  const pic = async (kind: 'svg' | 'png', what: 'stage' | 'flow' = 'stage') => {
+    const el = box.current?.querySelector<SVGSVGElement>(`.paper section[data-k=${what}] svg`)
     if (!el) return
     const s = svgText(el)
-    try { download(`${name} 배치도.${kind}`, kind === 'svg' ? new Blob([s], { type: 'image/svg+xml' }) : await pngFrom(s, 2400)) } catch { toast('그림을 만들지 못했습니다. 다시 시도해 주세요.') }
+    try { download(`${name} ${what === 'flow' ? '흐름도' : '배치도'}.${kind}`, kind === 'svg' ? new Blob([s], { type: 'image/svg+xml' }) : await pngFrom(s, 2400)) } catch { toast('그림을 만들지 못했습니다. 다시 시도해 주세요.') }
   }
   if (!parts.length) return <div className="view"><Empty title="아직 문서로 만들 내용이 없습니다"><p>배치도나 입력 리스트를 채우면 여기서 인쇄하고 파일로 받을 수 있습니다.</p></Empty></div>
   return (
@@ -66,7 +73,8 @@ export function Docs({ p }: { p: Project }) {
             <select aria-label="CSV로 받기" style={{ width: 'auto' }} value="" onChange={(e) => { const t = list.find((x) => x.key === e.target.value); if (t) download(`${name} ${t.title}.csv`, toCsv(t), 'text/csv;charset=utf-8') }}>
               <option value="" disabled>CSV 받기</option>{list.map((t) => <option key={t.key} value={t.key}>{t.title}</option>)}
             </select>
-            {show.has('stage') && <><Btn onClick={() => void pic('png')}><Image />배치도 PNG</Btn><Btn onClick={() => void pic('svg')}>SVG</Btn></>}
+            {show.has('stage') && <><Btn onClick={() => void pic('png')}><Image />배치도 PNG</Btn><Btn onClick={() => void pic('svg')}>배치도 SVG</Btn></>}
+            {show.has('flow') && <><Btn onClick={() => void pic('png', 'flow')}><Image />흐름도 PNG</Btn><Btn onClick={() => void pic('svg', 'flow')}>흐름도 SVG</Btn></>}
           </div>
           <small>PDF는 인쇄 창에서 'PDF로 저장'을 고르면 됩니다.</small>
           <div ref={box} style={{ maxWidth: 1000 }}><Paper p={p} show={show} list={list} /></div>

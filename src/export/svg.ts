@@ -1,4 +1,4 @@
-const KEEP = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'fill-opacity', 'paint-order', 'font-size', 'font-weight', 'text-anchor', 'display']
+const KEEP = ['fill', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'fill-opacity', 'paint-order', 'font-size', 'font-weight', 'text-anchor', 'display']
 const NS = 'http://www.w3.org/2000/svg'
 /** 화면의 SVG를 색과 글자 크기까지 담은 독립 파일로 만든다. */
 export function svgText(el: SVGSVGElement): string {
@@ -7,6 +7,7 @@ export function svgText(el: SVGSVGElement): string {
   ;[el, ...el.querySelectorAll('*')].forEach((x, i) => {
     const s = getComputedStyle(x)
     b[i].removeAttribute('class')
+    KEEP.forEach((k) => b[i].removeAttribute(k)) // 색 이름(var)이 남으면 못 여는 프로그램이 있다
     b[i].setAttribute('style', KEEP.map((k) => `${k}:${s.getPropertyValue(k)}`).join(';'))
   })
   const v = el.viewBox.baseVal

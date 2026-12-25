@@ -1,4 +1,5 @@
 import { packingList } from '../domain/checks'
+import { SPEC_FIELDS, SPEC_STATUS, type ConsoleModel } from '../domain/consoles'
 import { GROUPS, OUT_KINDS, OUT_USES, PHANTOMS } from '../domain/catalog'
 import { chName, pad, portLabel } from '../domain/ops'
 import { PM, pmSlots } from '../domain/pmix'
@@ -6,14 +7,14 @@ import { cueName, CUE_KINDS, lenText, starts } from '../domain/run'
 import type { Project } from '../domain/types'
 
 export type Cell = string | number
-export type TableKey = 'in' | 'out' | 'mix' | 'pm' | 'patch' | 'songs' | 'pack'
+export type TableKey = 'in' | 'out' | 'mix' | 'pm' | 'patch' | 'songs' | 'pack' | 'console'
 export interface Table { key: TableKey; title: string; cols: string[]; rows: Cell[][] }
 export const LEVEL_NAMES = ['', '작게', '보통', '크게']
 const head = <T extends { side: string | null }>(l: T[]) => l.filter((x) => x.side !== 'R')
 const both = (x: { name: string }) => x.name || '이름 없음'
 
 /** 화면, 인쇄, CSV, 엑셀이 모두 이 표를 쓴다. 그래서 문서마다 내용이 다를 수 없다. */
-export function tables(p: Project): Table[] {
+export function tables(p: Project, con: ConsoleModel | null = null): Table[] {
   const mixes = head(p.outputs.filter((o) => o.kind === 'mix'))
   const at = starts(p.songs, p.startAt)
   const list: Table[] = [
@@ -32,6 +33,8 @@ export function tables(p: Project): Table[] {
       ]) },
     { key: 'songs', title: 'Cue Sheet', cols: ['순서', '시작 예정', '종류', '제목', '길이', '키', 'BPM', '담당', '안 쓰는 채널', '메모'],
       rows: p.songs.map((s, i) => [i + 1, at[i] ?? '', CUE_KINDS[s.kind], cueName(s), s.sec == null ? '' : lenText(s.sec), s.key, s.bpm ?? '', s.lead, head(p.channels).filter((c) => s.off.includes(c.id)).map(both).join(', '), s.notes]) },
+    { key: 'console', title: con ? `${con.maker} ${con.model} 사양` : '', cols: ['항목', '값', '확인', '참고'],
+      rows: con ? [...SPEC_FIELDS.map(([k, name]) => { const s = con.specs[k]; return [name, s.v ?? '미확인', SPEC_STATUS[s.v == null ? 'unknown' : s.s], s.note ?? ''] }), ...con.sources.map((s) => ['출처', s.title, con.checked, s.url])] : [] },
     { key: 'pack', title: '준비물', cols: ['종류', '이름', '수량', '챙김'], rows: packingList(p).map((r) => [r.group, r.name, r.n, p.packed[r.key] ? '✓' : '']) },
   ]
   return list.filter((t) => t.rows.length)
@@ -39,5 +42,5 @@ export function tables(p: Project): Table[] {
 
 /** 엑셀에서 수식으로 실행될 수 있는 글자는 앞에 작은따옴표를 붙인다. */
 const safe = (s: string) => (/^[=+@\t\r]/.test(s) || /^-\D/.test(s) ? `'${s}` : s)
-export const toCsv = (t: Table): string =>
+export const toCsv = (t: Pick<Table, 'cols' | 'rows'>): string =>
   '\ufeff' + [t.cols, ...t.rows].map((r) => r.map((c) => { const s = typeof c === 'number' ? String(c) : safe(c); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }).join(',')).join('\r\n')
