@@ -45,7 +45,9 @@ const Speaker = ({ w, h, sub }: { w: number; h: number; sub?: boolean }) => (
 function Shape({ type }: { type: string }): ReactNode {
   switch (type) {
     case 'vocal': return <g><Person y={-12} /><g transform="translate(0 18)"><Stand /></g><Mic y={9} r={0} /></g>
-    case 'speaker': return <g><Person y={-4} /><Mic x={13} y={11} r={-35} /></g>
+    case 'actor': case 'speaker': return <g><Person y={-4} /><Mic x={13} y={11} r={-35} /></g>
+    case 'brass': return <g><Person y={-6} /><path d="M-4 4 C6 6 8 14 16 16 L27 10 V28 L15 23 C4 21 0 14 -6 9Z" {...S} /><circle cx="24" cy="19" r="3" {...A} /></g>
+    case 'dj': return <g><rect x="-69" y="-28" width="138" height="56" rx="4" {...S} /><circle cx="-42" r="20" {...D} /><circle cx="-42" r="4" {...A} /><circle cx="42" r="20" {...D} /><circle cx="42" r="4" {...A} /><path d="M-10 -16 V10 M0 -16 V10 M10 -16 V10 M-12 19 H12" {...N} /></g>
     case 'egtr': return <g><Person y={-6} /><Guitar /></g>
     case 'agtr': return <g><Person y={-6} /><g transform="scale(1.12)"><Guitar /><circle cx="-13" cy="18" r="3.4" fill="var(--sym-dark)" /></g></g>
     case 'bass': return <g><Person y={-6} /><Guitar long={12} /></g>
@@ -63,7 +65,8 @@ function Shape({ type }: { type: string }): ReactNode {
     case 'podium': return <g><path d="M-38 -20 H38 L32 22 H-32Z" {...S} /><rect x="-20" y="-13" width="40" height="16" rx="1" {...D} /><Mic y={-13} r={0} /></g>
     case 'wedge': return <g transform="rotate(180)"><path d="M-30 -20 H30 L24 20 H-24Z" {...S} /><path d="M-23 13 H23" {...N} /><path d="M-9 -4 L0 7 L9 -4" {...N} /></g>
     case 'iem': return <g><rect x="-10" y="-4" width="20" height="18" rx="3" {...S} /><circle cx="0" cy="5" r="3" {...A} /><path d="M-4 -4 C-14 -16 -10 -18 -8 -14 M4 -4 C14 -16 10 -18 8 -14" {...N} /></g>
-    case 'pa': return <Speaker w={68} h={58} />
+    case 'pa': case 'side': case 'delay': return <Speaker w={68} h={58} />
+    case 'fill': return <Speaker w={44} h={34} />
     case 'sub': return <Speaker w={78} h={68} sub />
     case 'stagebox': return <g><rect x="-25" y="-17" width="50" height="34" rx="3" {...S} />{range(12).map((i) => <circle key={i} cx={-17.5 + (i % 6) * 7} cy={-7 + Math.floor(i / 6) * 9} r="2.4" {...D} />)}<rect x="-20" y="10" width="40" height="3" {...A} /></g>
     case 'foh': return <g><rect x="-44" y="-28" width="88" height="56" rx="4" {...S} /><rect x="-38" y="-23" width="30" height="15" rx="1" {...D} />{range(12).map((i) => <g key={i}><path d={`M${-36 + i * 6.6} -2 V22`} {...N} /><rect x={-38 + i * 6.6} y={6 + ((i * 5) % 9)} width="4" height="5" {...A} /></g>)}</g>
@@ -147,9 +150,9 @@ function crowded(items: StageItem[], px: number, sel?: Set<string>): Set<string>
 }
 function Label({ p, i, px, far }: { p: Project; i: StageItem; px: number; far?: boolean }) {
   const nums = [...p.channels.flatMap((c, n) => (c.itemId === i.id ? [n + 1] : []))]
-  const outs = p.outputs.filter((o) => o.itemId === i.id && o.bus != null).map((o) => o.bus!)
+  const outs = (kind: 'mix' | 'matrix') => p.outputs.filter((o) => o.itemId === i.id && o.kind === kind && o.bus != null).map((o) => o.bus!)
   const run = (l: number[]) => (l.length > 1 && l.at(-1)! - l[0] === l.length - 1 ? `${l[0]}~${l.at(-1)}` : l.join('·'))
-  const sub = [nums.length ? `CH ${run(nums)}` : '', outs.length ? `Mix ${run(outs)}` : '', i.person].filter(Boolean).join('  ')
+  const sub = [nums.length ? `CH ${run(nums)}` : '', outs('mix').length ? `Mix ${run(outs('mix'))}` : '', outs('matrix').length ? `Matrix ${run(outs('matrix'))}` : '', i.person].filter(Boolean).join('  ')
   const y = labelY(i, px)
   const halo = { stroke: 'var(--floor)', strokeWidth: 3 * px, paintOrder: 'stroke' as const, strokeLinejoin: 'round' as const }
   return (

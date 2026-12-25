@@ -19,7 +19,7 @@ export function newProject(name: string): Project {
   return {
     schema: SCHEMA_VERSION, id: uid(), name, venue: '', date: today(), memo: '', template: false, createdAt: now, updatedAt: now,
     stage: { width: 10, height: 6, unit: 'm', shape: 'rect', grid: 0.5 },
-    items: [], channels: [], outputs: [], boxes: [], consoleId: null, mix: {}, songs: [], checks: {}, packed: {}, base: null, shareId: null,
+    items: [], channels: [], outputs: [], boxes: [], consoleId: null, mix: {}, songs: [], startAt: '', endAt: '', checks: {}, packed: {}, base: null, shareId: null,
   }
 }
 
@@ -104,8 +104,11 @@ export interface Draft {
 export function draftsFrom(p: Project, itemIds?: string[]): Draft[] {
   const only = itemIds && new Set(itemIds)
   const out: Draft[] = []
+  // 기타 앰프가 있으면 그 수만큼은 앰프 마이크로 받는다고 보고 DI 채널을 따로 권하지 않는다. 직접 고르면 만들 수 있다.
+  let amps = only ? 0 : p.items.filter((i) => i.type === 'gamp').length
   for (const it of p.items) {
     if (only && !only.has(it.id)) continue
+    if (it.type === 'egtr' && amps-- > 0) continue
     const t = itemType(it.type)
     const base = { itemId: it.id, itemLabel: it.label, use: true, stand: '', kind: 'mix' as OutKind, outUse: 'etc' as OutUse, connector: 'XLR' as const }
     if (t.ch && !p.channels.some((c) => c.itemId === it.id))
@@ -310,6 +313,7 @@ const list = (x: unknown, max = 500): Record<string, unknown>[] => (Array.isArra
 const sid = (x: unknown): string | null => (typeof x === 'string' && x ? x.slice(0, 40) : null)
 const port = (x: unknown): PortRef => (isObj(x) ? { box: sid(x.box) ?? 'local', port: typeof x.port === 'number' ? Math.round(num(x.port, 1, 1, 999)) : null } : { ...LOCAL })
 
+const hm = (x: unknown): string => (typeof x === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x) ? x : '')
 /** 외부 파일·서버에서 온 데이터를 현재 스키마로 맞춘다. 형식이 아니면 null. */
 export function parseProject(raw: unknown): Project | null {
   if (!isObj(raw) || typeof raw.name !== 'string' || !Array.isArray(raw.channels) || !Array.isArray(raw.items)) return null
@@ -328,7 +332,7 @@ export function parseProject(raw: unknown): Project | null {
     dcas: Array.isArray(c.dcas) ? c.dcas.filter((n): n is number => typeof n === 'number').slice(0, 32) : [], main: c.main !== false, stand: str(c.stand, 120), notes: str(c.notes),
   })))
   const outputs = mendPairs(list(raw.outputs).map((o) => makeOutput({
-    id: sid(o.id) ?? uid(), kind: pick(o.kind, ['main', 'sub', 'mix', 'matrix'], 'mix'), use: pick(o.use, ['pa', 'wedge', 'iem', 'record', 'stream', 'etc'], 'etc'),
+    id: sid(o.id) ?? uid(), kind: pick(o.kind, ['main', 'sub', 'mix', 'matrix'], 'mix'), use: pick(o.use, ['pa', 'wedge', 'side', 'iem', 'fill', 'delay', 'record', 'stream', 'etc'], 'etc'),
     name: str(o.name, 120), bus: typeof o.bus === 'number' ? Math.round(num(o.bus, 1, 1, 999)) : null, pair: sid(o.pair), side: side(o.side), dest: port(o.dest), itemId: sid(o.itemId), notes: str(o.notes),
   })))
   const boxes = list(raw.boxes, 50).map((b): Stagebox => ({
@@ -345,7 +349,8 @@ export function parseProject(raw: unknown): Project | null {
     createdAt: num(raw.createdAt, d.createdAt, 0, 1e15), updatedAt: num(raw.updatedAt, d.updatedAt, 0, 1e15),
     stage: { width: num(st.width, 10, 1, 200), height: num(st.height, 6, 1, 200), unit: st.unit === 'ft' ? 'ft' : 'm', shape: pick(st.shape, ['rect', 'curve', 'thrust'], 'rect'), grid: num(st.grid, 0.5, 0.05, 10) },
     items, channels, outputs, boxes, consoleId: sid(raw.consoleId), mix, checks,
-    songs: list(raw.songs, 200).map((s) => ({ id: sid(s.id) ?? uid(), title: str(s.title, 200), key: str(s.key, 20), bpm: typeof s.bpm === 'number' ? num(s.bpm, 100, 20, 400) : null, lead: str(s.lead, 120), notes: str(s.notes), off: Array.isArray(s.off) ? s.off.filter((x): x is string => typeof x === 'string') : [] })),
+    startAt: hm(raw.startAt), endAt: hm(raw.endAt),
+    songs: list(raw.songs, 200).map((s) => ({ id: sid(s.id) ?? uid(), kind: pick(s.kind, ['song', 'talk', 'break', 'change'], 'song'), sec: typeof s.sec === 'number' ? Math.round(num(s.sec, 0, 0, 86400)) : null, title: str(s.title, 200), key: str(s.key, 20), bpm: typeof s.bpm === 'number' ? num(s.bpm, 100, 20, 400) : null, lead: str(s.lead, 120), notes: str(s.notes), off: Array.isArray(s.off) ? s.off.filter((x): x is string => typeof x === 'string') : [] })),
     packed: isObj(raw.packed) ? Object.fromEntries(Object.entries(raw.packed).map(([k, v]) => [k, v === true])) : {},
     base: base && baselineOf(base), shareId: sid(raw.shareId),
   }

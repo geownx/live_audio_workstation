@@ -20,7 +20,7 @@ async function start() {
   const allow = new Set(['media', 'clipboard-sanitized-write', 'fullscreen', 'screen-wake-lock'])
   session.defaultSession.setPermissionRequestHandler((wc, what, done) => done(allow.has(what) && mine(wc.getURL())))
   session.defaultSession.setPermissionCheckHandler((_wc, what, origin) => allow.has(what) && mine(origin))
-  powerSaveBlocker.start('prevent-display-sleep') // 예배 중에 화면이 꺼지지 않게
+  powerSaveBlocker.start('prevent-display-sleep') // 공연 중에 화면이 꺼지지 않게
   const mac = process.platform === 'darwin'
   Menu.setApplicationMenu(mac ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]) : null)
   const open = () => {

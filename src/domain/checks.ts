@@ -95,7 +95,7 @@ export function checkProject(p: Project, con: ConsoleModel | null, gear: Gear[])
     if (max != null && top > max) add({ level: 'error', area: 'console', refs: by.get(top)!, text: `${con!.model}의 ${kind === 'mix' ? 'Mix Bus' : 'Matrix'}는 ${max}개인데 ${top}번을 쓰고 있습니다` })
   }
   for (const o of p.outputs)
-    if ((o.use === 'wedge' || o.use === 'iem') && o.side !== 'R' && p.channels.length && !Object.keys(p.mix[o.id] ?? {}).length)
+    if (['wedge', 'side', 'iem'].includes(o.use) && o.side !== 'R' && p.channels.length && !Object.keys(p.mix[o.id] ?? {}).length)
       add({ level: 'info', area: 'out', refs: [o.id], text: `${o.name}: Monitor로 보낼 채널을 아직 고르지 않았습니다` })
 
   // 콘솔

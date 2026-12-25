@@ -117,7 +117,7 @@ describe('네트워크 연결', () => {
     a.x.ctl({ t: 'connect', ip: '127.0.0.1' })
     await wait(() => a.x.info.status === 'on' && a.x.vals.has(A.gain(31)) && !a.x.info.load)
     expect(a.x.info.console?.name).toBe('본당 X32')
-    expect(a.x.str(A.name(CHS[11]))).toBe('Leader')
+    expect(a.x.str(A.name(CHS[11]))).toBe('Lead Vox')
     expect(a.x.info.silent).toBe(0)
     expect(a.x.set('시험', [[A.fader(CHS[0]), 0.1]])).toBe(false)
     expect(con.num(A.fader(CHS[0]))).not.toBeCloseTo(0.1)

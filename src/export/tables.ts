@@ -1,6 +1,7 @@
 import { packingList } from '../domain/checks'
 import { GROUPS, OUT_KINDS, OUT_USES, PHANTOMS } from '../domain/catalog'
 import { chName, pad, portLabel } from '../domain/ops'
+import { cueName, CUE_KINDS, lenText, starts } from '../domain/run'
 import type { Project } from '../domain/types'
 
 export type Cell = string | number
@@ -13,6 +14,7 @@ const both = (x: { name: string }) => x.name || '이름 없음'
 /** 화면, 인쇄, CSV, 엑셀이 모두 이 표를 쓴다. 그래서 문서마다 내용이 다를 수 없다. */
 export function tables(p: Project): Table[] {
   const mixes = head(p.outputs.filter((o) => o.kind === 'mix'))
+  const at = starts(p.songs, p.startAt)
   const list: Table[] = [
     { key: 'in', title: '입력 리스트', cols: ['번호', '이름', '종류', '마이크·DI', '48V', '포트', 'DCA', 'Main', '스탠드', '메모'],
       rows: p.channels.map((c, i) => [i + 1, chName(c), GROUPS[c.group], c.mic, PHANTOMS[c.phantom], portLabel(p, c.src), c.dcas.join(', '), c.main ? '보냄' : '안 보냄', c.stand, c.notes]) },
@@ -25,8 +27,8 @@ export function tables(p: Project): Table[] {
         ...p.channels.map((c, i) => ({ c, i })).filter(({ c }) => c.src.box === id && c.src.port != null).sort((a, b) => a.c.src.port! - b.c.src.port!).map(({ c, i }): Cell[] => [name, c.src.port!, '입력', `CH ${pad(i + 1)} ${chName(c)}`]),
         ...p.outputs.filter((o) => o.dest.box === id && o.dest.port != null).sort((a, b) => a.dest.port! - b.dest.port!).map((o): Cell[] => [name, o.dest.port!, '출력', chName(o)]),
       ]) },
-    { key: 'songs', title: 'Cue Sheet', cols: ['순서', '제목', '키', 'BPM', '인도', '안 쓰는 채널', '메모'],
-      rows: p.songs.map((s, i) => [i + 1, s.title, s.key, s.bpm ?? '', s.lead, head(p.channels).filter((c) => s.off.includes(c.id)).map(both).join(', '), s.notes]) },
+    { key: 'songs', title: 'Cue Sheet', cols: ['순서', '시작 예정', '종류', '제목', '길이', '키', 'BPM', '담당', '안 쓰는 채널', '메모'],
+      rows: p.songs.map((s, i) => [i + 1, at[i] ?? '', CUE_KINDS[s.kind], cueName(s), s.sec == null ? '' : lenText(s.sec), s.key, s.bpm ?? '', s.lead, head(p.channels).filter((c) => s.off.includes(c.id)).map(both).join(', '), s.notes]) },
     { key: 'pack', title: '준비물', cols: ['종류', '이름', '수량', '챙김'], rows: packingList(p).map((r) => [r.group, r.name, r.n, p.packed[r.key] ? '✓' : '']) },
   ]
   return list.filter((t) => t.rows.length)

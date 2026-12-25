@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 
-/** 공연 중 상태: 지금 곡, 곡 Mute를 적용한 곡, 시작 시각. 이 기기에만 두고, 새로고침해도 남는다. */
-export interface Now { song: string | null; applied: string | null; start: number | null; follow: boolean; pins: string[] | null }
-const EMPTY: Now = { song: null, applied: null, start: null, follow: false, pins: null }
+/** 공연 중 상태: 지금 곡, 곡 Mute를 적용한 곡, 공연을 시작한 시각, 지금 순서로 넘어온 시각. 이 기기에만 두고, 새로고침해도 남는다. */
+export interface Now { song: string | null; applied: string | null; start: number | null; cueAt: number | null; follow: boolean; pins: string[] | null }
+const EMPTY: Now = { song: null, applied: null, start: null, cueAt: null, follow: false, pins: null }
 const key = (pid: string) => `law-now-${pid}`
 const cache = new Map<string, Now>()
 const subs = new Set<() => void>()

@@ -9,7 +9,7 @@ export const PROTOCOLS: Protocol[] = ['미정', 'Analog Multi', 'AES50', 'Dante'
 export const PHANTOMS: Record<Phantom, string> = { on: '켬', off: '끔', check: '확인 필요' }
 export const OUT_KINDS: Record<OutKind, string> = { main: 'Main', sub: 'Sub', mix: 'Mix', matrix: 'Matrix' }
 export const OUT_USES: Record<OutUse, string> = {
-  pa: 'Main 스피커', wedge: 'Wedge', iem: 'In-Ear', record: '녹음', stream: '방송', etc: '그 외',
+  pa: 'Main 스피커', wedge: 'Wedge', side: 'Side Fill', iem: 'In-Ear', fill: 'Front Fill', delay: 'Delay 스피커', record: '녹음', stream: '방송', etc: '그 외',
 }
 export const GEAR_KINDS: Record<GearKind, string> = {
   dynamic: 'Dynamic 마이크', condenser: 'Condenser 마이크', ribbon: 'Ribbon 마이크', wireless: '무선 마이크',
@@ -70,7 +70,9 @@ export const ITEM_TYPES: ItemType[] = [
   { key: 'egtr', name: '일렉기타', cat: '연주자', w: 0.9, h: 0.6, group: 'guitar', ch: [{ name: '일렉', mic: 'Passive DI', group: 'guitar', stereo: true }] },
   { key: 'agtr', name: '통기타', cat: '연주자', w: 0.9, h: 0.6, group: 'guitar', ch: [{ name: '통기타', mic: 'Active DI', group: 'guitar' }] },
   { key: 'bass', name: '베이스', cat: '연주자', w: 1, h: 0.6, group: 'bass', ch: [{ name: '베이스', mic: 'Active DI', group: 'bass' }] },
-  { key: 'speaker', name: '설교자·강연자', cat: '연주자', w: 0.7, h: 0.7, group: 'speech', ch: [{ name: '스피치', mic: '무선 헤드셋 마이크', group: 'speech' }] },
+  { key: 'speaker', name: '강연자·사회자', cat: '연주자', w: 0.7, h: 0.7, group: 'speech', ch: [{ name: '스피치', mic: '무선 헤드셋 마이크', group: 'speech' }] },
+  { key: 'actor', name: '배우', cat: '연주자', w: 0.7, h: 0.7, group: 'vocal', ch: [{ name: '배우', mic: '무선 헤드셋 마이크', group: 'vocal' }] },
+  { key: 'brass', name: '관악기', cat: '연주자', w: 0.8, h: 0.7, group: 'etc', ch: [{ name: '관악기', mic: 'Shure SM57', group: 'etc', stand: B }] },
   {
     key: 'choir', name: '합창단', cat: '연주자', w: 3, h: 1, group: 'vocal',
     ch: [{ name: '합창', mic: 'RØDE NT5', group: 'vocal', stand: B, stereo: true }],
@@ -91,13 +93,17 @@ export const ITEM_TYPES: ItemType[] = [
   { key: 'gamp', name: '기타 앰프', cat: '악기', w: 0.65, h: 0.35, group: 'guitar', ch: [{ name: '기타 앰프', mic: 'Shure SM57', group: 'guitar', stand: T }] },
   { key: 'bamp', name: '베이스 앰프', cat: '악기', w: 0.65, h: 0.45, group: 'bass' },
   { key: 'pc', name: '노트북·MR', cat: '악기', w: 0.5, h: 0.4, group: 'track', ch: [{ name: 'MR', mic: 'Passive DI', group: 'track', stereo: true }] },
+  { key: 'dj', name: 'DJ 장비', cat: '악기', w: 1.4, h: 0.6, group: 'track', ch: [{ name: 'DJ', mic: 'Passive DI', group: 'track', stereo: true }] },
   { key: 'mic', name: '마이크', cat: '마이크·DI', w: 0.5, h: 0.5, group: 'vocal', ch: [{ name: '마이크', mic: 'Shure SM58', group: 'vocal', stand: B }] },
   { key: 'di', name: 'DI 박스', cat: '마이크·DI', w: 0.3, h: 0.24, group: 'etc', ch: [{ name: 'DI', mic: 'Passive DI', group: 'etc' }] },
-  { key: 'podium', name: '강대상', cat: '마이크·DI', w: 0.8, h: 0.5, group: 'speech', ch: [{ name: '강대상', mic: '구즈넥 Condenser', group: 'speech' }] },
+  { key: 'podium', name: '연단', cat: '마이크·DI', w: 0.8, h: 0.5, group: 'speech', ch: [{ name: '연단', mic: '구즈넥 Condenser', group: 'speech' }] },
   { key: 'wedge', name: 'Wedge Monitor', cat: 'Monitor·스피커', w: 0.6, h: 0.42, group: 'etc', out: [{ name: 'Wedge', kind: 'mix', use: 'wedge' }] },
   { key: 'iem', name: 'In-Ear', cat: 'Monitor·스피커', w: 0.32, h: 0.32, group: 'etc', out: [{ name: 'In-Ear', kind: 'mix', use: 'iem', stereo: true }] },
+  { key: 'side', name: 'Side Fill', cat: 'Monitor·스피커', w: 0.7, h: 0.6, group: 'etc', out: [{ name: 'Side Fill', kind: 'mix', use: 'side' }] },
   { key: 'pa', name: 'Main 스피커', cat: 'Monitor·스피커', w: 0.7, h: 0.6, group: 'etc', out: [{ name: 'Main', kind: 'main', use: 'pa' }] },
   { key: 'sub', name: 'Subwoofer', cat: 'Monitor·스피커', w: 0.8, h: 0.7, group: 'etc', out: [{ name: 'Sub', kind: 'sub', use: 'pa' }] },
+  { key: 'fill', name: 'Front Fill', cat: 'Monitor·스피커', w: 0.45, h: 0.35, group: 'etc', out: [{ name: 'Front Fill', kind: 'matrix', use: 'fill' }] },
+  { key: 'delay', name: 'Delay 스피커', cat: 'Monitor·스피커', w: 0.7, h: 0.6, group: 'etc', out: [{ name: 'Delay', kind: 'matrix', use: 'delay' }] },
   { key: 'stagebox', name: 'Stagebox', cat: '무대·기타', w: 0.5, h: 0.35, group: 'etc', box: true },
   { key: 'foh', name: '콘솔', cat: '무대·기타', w: 0.9, h: 0.6, group: 'etc' },
   { key: 'riser', name: '단상', cat: '무대·기타', w: 2.4, h: 2, group: 'etc', under: true },

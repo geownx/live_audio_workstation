@@ -29,7 +29,7 @@ describe('배치도 → 입력 연동', () => {
     const it0 = p.items.find((i) => i.type === 'drums')!
     const kick = p.channels.find((c) => c.itemId === it0.id)!
     const mon = p.outputs.find((o) => o.use === 'wedge')!
-    p = { ...p, mix: { [mon.id]: { [kick.id]: 2 } }, checks: { [kick.id]: { state: 'ok', note: '', at: 1 } }, songs: [{ id: 's', title: '', key: '', bpm: null, lead: '', notes: '', off: [kick.id] }] }
+    p = { ...p, mix: { [mon.id]: { [kick.id]: 2 } }, checks: { [kick.id]: { state: 'ok', note: '', at: 1 } }, songs: [{ id: 's', kind: 'song' as const, sec: null, title: '', key: '', bpm: null, lead: '', notes: '', off: [kick.id] }] }
     const q = ops.removeItems(p, [it0.id], true)
     expect(JSON.stringify(q)).not.toContain(kick.id)
     expect(JSON.stringify(q)).not.toContain(it0.id)

@@ -43,7 +43,7 @@ export function permits(buses, addr, tags) {
   const m = /^\/(?:ch|auxin|fxrtn)\/\d\d\/mix\/(\d\d)\/(?:on|level)$/.exec(addr)
   return !!m && buses.includes(Number(m[1]))
 }
-/** 집·교회 안 네트워크 주소만 콘솔로 받아들인다. */
+/** 집·공연장 안 네트워크 주소만 콘솔로 받아들인다. */
 export function isLocalIp(ip) {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip)
   if (!m) return false

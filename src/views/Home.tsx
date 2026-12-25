@@ -83,7 +83,7 @@ function TemplateCard({ k }: { k: string }) {
 function NewSheet({ onClose }: { onClose: () => void }) {
   const projects = useStore((s) => s.projects)
   const mine = Object.values(projects).filter((p) => p.template)
-  const [key, setKey] = useState('worship')
+  const [key, setKey] = useState('club')
   const [name, setName] = useState('')
   const [venue, setVenue] = useState('')
   const [date, setDate] = useState(today())
@@ -98,7 +98,7 @@ function NewSheet({ onClose }: { onClose: () => void }) {
   }
   return (
     <Sheet title="새 프로젝트" wide onClose={onClose} foot={<Btn kind="pri" onClick={make}><FilePlus2 />만들기</Btn>}>
-      <Field label="이름">{(i) => <Text id={i} data-focus value={name} placeholder="예: 1월 첫째 주 예배" onValue={setName} onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && make()} />}</Field>
+      <Field label="이름">{(i) => <Text id={i} data-focus value={name} placeholder="예: 12월 단독 공연" onValue={setName} onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && make()} />}</Field>
       <div className="two">
         <Field label="장소">{(i) => <Text id={i} value={venue} onValue={setVenue} />}</Field>
         <Field label="날짜">{(i) => <input id={i} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>

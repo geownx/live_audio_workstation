@@ -3,7 +3,7 @@ import { A, AUXS, BUSES, CHS, DCAS, dbFader, enc, everything, faderDb, globals, 
 
 // 연습 모드와 자동 테스트에 쓰는 가상 콘솔. 실제 X32의 응답 형식을 흉내 낼 뿐 소리는 처리하지 않는다.
 const SCENE: [string, number][] = [
-  ['Kick', 1], ['Snare', 1], ['HiHat', 1], ['OH L', 1], ['OH R', 1], ['Bass', 5], ['E.Gtr 1', 3], ['E.Gtr 2', 3], ['A.Gtr', 3], ['Keys L', 2], ['Keys R', 2], ['Leader', 4], ['Vox 1', 4], ['Vox 2', 4], ['Speech', 7], ['', 0], ['PC L', 6], ['PC R', 6],
+  ['Kick', 1], ['Snare', 1], ['HiHat', 1], ['OH L', 1], ['OH R', 1], ['Bass', 5], ['E.Gtr 1', 3], ['E.Gtr 2', 3], ['A.Gtr', 3], ['Keys L', 2], ['Keys R', 2], ['Lead Vox', 4], ['Vox 1', 4], ['Vox 2', 4], ['Speech', 7], ['', 0], ['PC L', 6], ['PC R', 6],
 ]
 export class SimConsole {
   vals = new Map<string, Val>()
@@ -36,7 +36,7 @@ export class SimConsole {
     })
     for (const n of [4, 10]) if (n % 2 === 0) v(A.link(n), n === 10 ? 1 : 0)
     v(A.link(18), 1)
-    ;['인도자', '보컬', '드럼', '기타'].forEach((x, k) => { v(A.name(BUSES[k]), x); v(A.fader(BUSES[k]), dbFader(0)) })
+    ;['Lead Mon', 'Vox Mon', 'Drum Mon', 'Gtr Mon'].forEach((x, k) => { v(A.name(BUSES[k]), x); v(A.fader(BUSES[k]), dbFader(0)) })
     ;['Drums', '', 'Band', 'Vocals'].forEach((x, k) => v(A.name(DCAS[k]), x))
     DCAS.forEach((d) => v(A.fader(d), dbFader(0)))
     v(A.fader(MAIN), dbFader(-5)); v(A.name(MAIN), 'LR'); v(A.fader(MONO), 0)

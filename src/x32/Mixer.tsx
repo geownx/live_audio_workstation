@@ -63,7 +63,7 @@ export function Mixer({ p }: { p: Project | null }) {
         <input type="search" aria-label="채널 찾기" placeholder="채널 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
         <button type="button" className="chip" aria-pressed={all} onClick={() => setAll(!all)}>빈 채널도</button>
         <button type="button" className="chip" aria-pressed={picking} onClick={() => { setPicking(!picking); if (picking) setMulti(new Set()) }}>여러 개 선택</button>
-        {songs.length > 0 && <select aria-label="곡에 맞춰 Mute" value={song} onChange={(e) => cueTo(e.target.value)}><option value="">곡 Mute: 없음</option>{songs.map((s) => <option key={s.id} value={s.id}>{s.title || '제목 없음'}</option>)}</select>}
+        {songs.length > 0 && <select aria-label="순서에 맞춰 Mute" value={song} onChange={(e) => cueTo(e.target.value)}><option value="">순서 Mute: 없음</option>{songs.map((s) => <option key={s.id} value={s.id}>{s.title || '제목 없음'}</option>)}</select>}
       </div>
       {B && <div className="sof">지금 Fader는 <b>{nameOf(names, B)}</b>(Bus {bus})로 보내는 양입니다.<button type="button" onClick={() => setBus(0)}>Main으로 돌아가기</button></div>}
       <div className="mixbody">

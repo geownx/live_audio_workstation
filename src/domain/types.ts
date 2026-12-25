@@ -54,7 +54,7 @@ export interface Channel {
 }
 
 export type OutKind = 'main' | 'sub' | 'mix' | 'matrix'
-export type OutUse = 'pa' | 'wedge' | 'iem' | 'record' | 'stream' | 'etc'
+export type OutUse = 'pa' | 'wedge' | 'side' | 'iem' | 'fill' | 'delay' | 'record' | 'stream' | 'etc'
 
 export interface Output {
   id: string
@@ -79,8 +79,13 @@ export interface Stagebox {
   itemId: string | null
 }
 
+export type CueKind = 'song' | 'talk' | 'break' | 'change'
+
+/** Cue Sheet의 한 줄. 곡이 아닌 멘트·휴식·무대 전환도 순서에 들어간다. */
 export interface Song {
   id: string
+  kind: CueKind
+  sec: number | null // 길이(초). 모르면 null
   title: string
   key: string
   bpm: number | null
@@ -124,6 +129,9 @@ export interface Project {
   /** 출력 ID → 채널 ID → 크기(1 작게, 2 보통, 3 크게). Stereo는 L쪽 ID만 쓴다. */
   mix: Record<string, Record<string, number>>
   songs: Song[]
+  /** 공연 시작 시각과 끝나야 하는 시각. 'HH:MM' 또는 빈 문자열 */
+  startAt: string
+  endAt: string
   checks: Record<string, Check>
   packed: Record<string, boolean>
   base: Baseline | null

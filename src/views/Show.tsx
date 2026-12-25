@@ -4,6 +4,7 @@ import { bands } from '../audio/dsp'
 import { Engine, explain } from '../audio/engine'
 import type { Settings } from '../audio/worker'
 import { beatMs, fmt, hzLabel } from '../domain/calc'
+import { cueName, lenText, left, spare, total } from '../domain/run'
 import type { Project, Song } from '../domain/types'
 import { getNow, setNow, useNow } from '../store/now'
 import { toast } from '../store/store'
@@ -82,7 +83,7 @@ function Clock({ pid, start }: { pid: string; start: number | null }) {
   const two = (n: number) => String(n).padStart(2, '0')
   return <>
     <time className="clock">{new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })}</time>
-    <button type="button" className="chip" title={start ? '누르면 처음부터 다시 잽니다' : undefined} onClick={() => { const old = start; setNow(pid, { start: Date.now() }); if (old) toast('시간을 처음부터 다시 잽니다.', () => setNow(pid, { start: old })) }}>{start ? `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : '시간 재기'}</button>
+    <button type="button" className="chip" title={start ? '누르면 처음부터 다시 잽니다' : '누르면 공연 시간을 재기 시작합니다'} onClick={() => { const { start: old, cueAt } = getNow(pid); setNow(pid, { start: Date.now(), cueAt: Date.now() }); if (old) toast('시간을 처음부터 다시 잽니다.', () => setNow(pid, { start: old, cueAt })) }}>{start ? `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : '공연 시작'}</button>
   </>
 }
 
@@ -117,16 +118,16 @@ function useClips(on: boolean): string[] {
 function Songs({ p, con }: { p: Project | null; con: boolean }) {
   const now = useNow(p?.id ?? 'none')
   const list = p?.songs ?? []
-  if (!p || !list.length) return <section className="showsong none"><p className="small">{p ? 'Cue Sheet에 곡을 넣으면 지금 곡과 다음 곡이 크게 보입니다.' : '프로젝트를 열고 들어오면 Cue Sheet의 곡이 보입니다.'}</p><Btn onClick={() => go(p ? link(p.id, 'cues') : '#/')}>{p ? 'Cue Sheet 열기' : '프로젝트 열기'}</Btn></section>
+  if (!p || !list.length) return <section className="showsong none"><p className="small">{p ? 'Cue Sheet에 순서를 넣으면 지금 순서와 다음 순서가 크게 보입니다.' : '프로젝트를 열고 들어오면 Cue Sheet의 순서가 보입니다.'}</p><Btn onClick={() => go(p ? link(p.id, 'cues') : '#/')}>{p ? 'Cue Sheet 열기' : '프로젝트 열기'}</Btn></section>
   const at = Math.max(0, list.findIndex((s) => s.id === now.song))
   const s = list[at], next = list[at + 1] as Song | undefined
-  const apply = (x: Song) => { const r = applySong(p, x.id); if (!r) return refuse(); setNow(p.id, { applied: x.id }); toast(`'${x.title || '제목 없음'}': 안 쓰는 채널 ${r.off}개 Mute, ${r.on}개 켬`) }
-  const move = (d: number) => { const x = list[at + d]; if (!x) return; setNow(p.id, { song: x.id }); if (con && getNow(p.id).follow) apply(x) }
+  const apply = (x: Song) => { const r = applySong(p, x.id); if (!r) return refuse(); setNow(p.id, { applied: x.id }); toast(`'${cueName(x)}': 안 쓰는 채널 ${r.off}개 Mute, ${r.on}개 켬`) }
+  const move = (d: number) => { const x = list[at + d]; if (!x) return; setNow(p.id, { song: x.id, cueAt: Date.now() }); if (con && getNow(p.id).follow) apply(x) }
   return (
-    <section className="showsong" aria-label="곡">
+    <section className="showsong" aria-label="진행 순서">
       <div className="nowsong" aria-live="polite">
         <small>{at + 1} / {list.length}</small>
-        <h1>{s.title || '제목 없음'}</h1>
+        <h1>{cueName(s)}</h1>
         <div className="songfacts">
           {s.key && <b>{s.key}</b>}
           {s.bpm && <b><i className="beat" key={s.id} style={{ animationDuration: `${beatMs(s.bpm)}ms` }} />{s.bpm} <small>BPM</small></b>}
@@ -134,13 +135,32 @@ function Songs({ p, con }: { p: Project | null; con: boolean }) {
           {s.lead && <span>{s.lead}</span>}
         </div>
         {s.notes && <p>{s.notes}</p>}
-        {con && s.off.length > 0 && !now.follow && <Btn aria-pressed={now.applied === s.id} onClick={() => apply(s)}>{now.applied === s.id ? '이 곡 Mute 적용됨' : '이 곡에 맞춰 Mute'}</Btn>}
+        {con && s.off.length > 0 && !now.follow && <Btn aria-pressed={now.applied === s.id} onClick={() => apply(s)}>{now.applied === s.id ? 'Mute 적용됨' : '이 순서에 맞춰 Mute'}</Btn>}
       </div>
+      <RunTime p={p} at={at} start={now.start} cueAt={now.cueAt} />
       <div className="songnav">
-        <button type="button" disabled={!at} aria-label="이전 곡" onClick={() => move(-1)}><ChevronLeft /></button>
-        <button type="button" disabled={!next} aria-label={next ? `다음 곡 ${next.title || '제목 없음'}` : '마지막 곡'} className="next" onClick={() => move(1)}><span><small>{next ? '다음' : '마지막 곡'}</small>{next && <b>{next.title || '제목 없음'}{next.key && ` · ${next.key}`}</b>}</span><ChevronRight /></button>
+        <button type="button" disabled={!at} aria-label="이전 순서" onClick={() => move(-1)}><ChevronLeft /></button>
+        <button type="button" disabled={!next} aria-label={next ? `다음 순서 ${cueName(next)}` : '마지막 순서'} className="next" onClick={() => move(1)}><span><small>{next ? '다음' : '마지막 순서'}</small>{next && <b>{cueName(next)}{next.key && ` · ${next.key}`}</b>}</span><ChevronRight /></button>
       </div>
     </section>
+  )
+}
+
+/** 지금 순서가 얼마나 지났는지, 이대로면 몇 시에 끝나는지. 길이를 하나도 안 적었으면 나오지 않는다. */
+function RunTime({ p, at, start, cueAt }: { p: Project; at: number; start: number | null; cueAt: number | null }) {
+  const [t, setT] = useState(Date.now())
+  useEffect(() => { setT(Date.now()); const k = setInterval(() => setT(Date.now()), 1000); return () => clearInterval(k) }, [cueAt, start])
+  const all = total(p.songs)
+  if (!all.sec) return null
+  if (!start) return <div className="runtime"><span>전체 {lenText(all.sec)}</span>{p.startAt && <span>시작 {p.startAt}</span>}{p.endAt && <span>끝나야 하는 시각 {p.endAt}</span>}</div>
+  const cur = p.songs[at], spent = Math.max(0, (t - (cueAt ?? start)) / 1000), rest = left(p.songs, at, spent)
+  const end = new Date(t + rest.sec * 1000), slack = spare(end, p.endAt)
+  return (
+    <div className="runtime">
+      <span className={cx(cur.sec != null && spent > cur.sec && 'over')}><b>{lenText(Math.floor(spent))}</b>{cur.sec != null && ` / ${lenText(cur.sec)}`}</span>
+      <span>예상 종료 <b>{end.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })}</b>{rest.unknown > 0 && ' 이후'}</span>
+      {slack != null && <span className={cx(slack < 0 && 'over')}>{slack < 0 ? `${p.endAt}보다 ${-slack}분 넘음` : rest.unknown ? `${p.endAt}까지` : `${slack}분 여유`}</span>}
+    </div>
   )
 }
 
@@ -221,7 +241,7 @@ function Setup({ pid, pins, names, con, onClose }: { pid: string; pins: Strip[];
   const row = (l: Strip[]) => <div className="row">{l.filter((s) => x32.str(A.name(s))).map((s) => <button type="button" key={s.key} className="chip" aria-pressed={pins.includes(s)} onClick={() => flip(s.key)}>{nameOf(names, s)}</button>)}</div>
   return (
     <Sheet title="공연 화면 설정" onClose={onClose} foot={<Btn kind="pri" onClick={onClose}>완료</Btn>}>
-      <Toggle on={now.follow} onValue={(follow) => setNow(pid, { follow })}>곡을 넘기면 안 쓰는 채널도 바로 Mute</Toggle>
+      <Toggle on={now.follow} onValue={(follow) => setNow(pid, { follow })}>순서를 넘기면 안 쓰는 채널도 바로 Mute</Toggle>
       {con ? <>
         <div className="field"><span className="lab">보여줄 채널 ({pins.length}/{MAX})</span>{row(INPUTS)}</div>
         <div className="field"><span className="lab">보여줄 DCA</span>{row(DCAS)}</div>

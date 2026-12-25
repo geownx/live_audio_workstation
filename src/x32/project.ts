@@ -1,4 +1,5 @@
 import { chName, makeChannel, pad, uid } from '../domain/ops'
+import { cueName } from '../domain/run'
 import type { Channel, Project } from '../domain/types'
 import { asciiName } from './ascii'
 import { x32 } from './client'
@@ -135,14 +136,14 @@ export function pull(p: Project, map: BoxMap): { project: Project; added: number
   return { project: { ...p, channels }, added, changed }
 }
 
-/** 곡에서 안 쓰는 채널을 끈다. 앞 곡 때문에 껐던 채널만 다시 켠다. */
+/** 이 순서에서 안 쓰는 채널을 끈다. 앞 순서 때문에 껐던 채널만 다시 켠다. */
 let cueMuted = new Set<string>()
 export function applySong(p: Project, songId: string | null): { off: number; on: number } | null {
   const song = p.songs.find((x) => x.id === songId)
   const off = new Set(p.channels.slice(0, 32).flatMap((c, k) => (song?.off.includes(c.id) ? [A.on(CHS[k])] : [])))
   const wake = [...cueMuted].filter((a) => !off.has(a))
   const mute = [...off].filter((a) => x32.num(a, 1) === 1)
-  if (!x32.set(song ? `곡: ${song.title || '제목 없음'}` : '곡 Mute 풀기', [...mute.map((a): [string, Val] => [a, 0]), ...wake.map((a): [string, Val] => [a, 1])])) return null
+  if (!x32.set(song ? `순서: ${cueName(song)}` : '순서 Mute 풀기', [...mute.map((a): [string, Val] => [a, 0]), ...wake.map((a): [string, Val] => [a, 1])])) return null
   cueMuted = new Set([...mute, ...[...cueMuted].filter((a) => off.has(a))])
   return { off: mute.length, on: wake.length }
 }

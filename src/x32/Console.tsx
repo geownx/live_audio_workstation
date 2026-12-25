@@ -106,7 +106,7 @@ function Net() {
           <p className="small">고른 Bus의 소리만 바꿀 수 있는 번호입니다. Main이나 다른 사람 Monitor는 건드릴 수 없습니다.</p>
           <div className="row"><select aria-label="연주자 Bus" style={{ width: 'auto' }} value={bus} onChange={(e) => setBus(Number(e.target.value))}>{BUSES.map((b) => <option key={b.n} value={b.n}>Bus {b.n} {x32.str(A.name(b))}</option>)}</select><Btn onClick={() => x32.ctl({ t: 'guest', bus, on: true })}>번호 만들기</Btn></div>
           {Object.entries(i.lan.guests).map(([b, c]) => <Invite key={b} url={`${i.lan!.urls[0] ?? ''}/#/x32?code=${c}`} title={`${x32.str(A.name(BUSES[Number(b) - 1])) || `Bus ${b}`} Monitor`} sub={i.lan!.urls[0] ?? ''} code={c} onDrop={() => x32.ctl({ t: 'guest', bus: Number(b), on: false })} />)}
-          <small>접속 허용을 껐다 켜면 번호가 모두 새로 바뀝니다. 콘솔용 와이파이는 예배당 손님용과 따로 두는 것이 안전합니다.</small></>}
+          <small>접속 허용을 껐다 켜면 번호가 모두 새로 바뀝니다. 콘솔용 와이파이는 관객용과 따로 두는 것이 안전합니다.</small></>}
       </> : !demo && <p className="small">다른 기기 초대는 콘솔에 연결된 컴퓨터 화면에서만 할 수 있습니다.</p>}
     </div></div>
   )
